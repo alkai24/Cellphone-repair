@@ -1,1 +1,13 @@
-.request-page{max-width:1000px;margin:0 auto;color:#e8f0eb}.request-header{margin-bottom:28px}.request-header h1{margin:0;color:#edf5ef;font-size:34px;letter-spacing:-1.3px}.request-header p:last-child{margin:10px 0 0;color:#7f8d85;font-size:13px}.request-card{margin-bottom:20px;padding:24px;border:1px solid #2a302d;border-radius:15px;background:#181a1b;box-shadow:0 8px 24px rgba(0,0,0,.18)}.request-form{display:grid;grid-template-columns:1fr 1fr;gap:18px}.request-form label{display:grid;gap:8px;color:#b9c6be;font-size:11px;font-weight:700}.request-form input,.request-form textarea{width:100%;padding:12px;border:1px solid #38403c;border-radius:8px;outline:0;color:#e7f1ea;background:#222524;font-size:13px}.request-form textarea{min-height:105px;resize:vertical}.request-form input:focus,.request-form textarea:focus{border-color:#2acb7a;box-shadow:0 0 0 3px rgba(42,203,122,.13)}.full-width,.request-form button{grid-column:1/-1}.request-form button{justify-self:start}.request-success{margin-bottom:18px;padding:12px 14px;border:1px solid #288a55;border-radius:8px;color:#70e9a5;background:#173326;font-size:12px}.request-card-heading{margin-bottom:18px}.request-card-heading h2{margin:0;color:#edf5ef;font-size:17px}.request-card-heading p{margin:6px 0 0;color:#7f8d85;font-size:11px}.request-list{display:grid;gap:10px}.request-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px;border:1px solid #2c3430;border-radius:9px;background:#1d211f}.request-row div{display:grid;gap:4px}.request-row strong{color:#e5f1e9;font-size:12px}.request-row span,.request-row small{color:#8c9b91;font-size:11px}.request-row b{padding:6px 9px;border-radius:999px;color:#f0c868;background:#342c18;font-size:10px;text-transform:capitalize}@media(max-width:600px){.request-form{grid-template-columns:1fr}.full-width,.request-form button{grid-column:auto}.request-form button{width:100%}}
+.request-page {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.request-form-card {
+  margin-bottom: 24px;
+}
+
+.request-form-card h2 {
+  font-size: 20px;
+  margin-bottom: 18px;
+}

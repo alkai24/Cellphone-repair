@@ -1,0 +1,36 @@
+.profile-page {
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 22px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-avatar {
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.profile-summary h2 {
+  font-size: 22px;
+}
+
+.profile-meta {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--text-muted);
+}

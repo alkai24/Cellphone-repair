@@ -1,1 +1,25 @@
-.workflow-tools{max-width:1050px;margin:0 auto;padding:28px 4px 60px;color:#0d1f18}.workflow-tools header p{color:#0aa66b;font-size:11px;font-weight:800;letter-spacing:.2em}.workflow-tools h1{margin:0 0 8px;font-size:42px;letter-spacing:-.04em}.workflow-tools header span{color:#71807b}.tool-card{background:#fff;border:1px solid #dfe8e3;border-radius:14px;padding:22px;margin-top:20px}.tool-card h2{margin:0 0 18px}.tool-card form{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}.tool-card label{font-weight:700;font-size:13px}.tool-card input,.tool-card select,.tool-card textarea{display:block;width:100%;box-sizing:border-box;margin-top:7px;padding:12px;border:1px solid #cddbd4;border-radius:8px;font:inherit}.tool-card textarea{min-height:90px}.tool-card button{grid-column:1/-1;background:#0aa66b;border:0;color:#fff;border-radius:8px;padding:13px;font-weight:800}.tool-row{display:grid;grid-template-columns:1.2fr 1fr 150px;gap:12px;border-top:1px solid #edf1ee;padding:14px 0}.tool-row span{color:#71807b}.tool-row b{color:#08794f}.tool-error,.tool-success{padding:12px 16px;margin-top:18px;border-radius:8px}.tool-error{background:#fff1ef;color:#a53129}.tool-success{background:#e9f8f0;color:#08794f}.tool-card small{color:#71807b;font-weight:400}@media(max-width:700px){.tool-card form{grid-template-columns:1fr}.tool-card button{grid-column:auto}.tool-row{grid-template-columns:1fr}}
+.workflow-tools {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.workflow-tools h2 {
+  font-size: 20px;
+  margin-bottom: 18px;
+}
+
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.section-spaced {
+  margin-top: 22px;
+}
+
+@media (max-width: 900px) {
+  .tools-grid {
+    grid-template-columns: 1fr;
+  }
+}
