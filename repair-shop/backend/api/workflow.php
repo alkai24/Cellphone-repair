@@ -34,9 +34,12 @@ function record_status(PDO $pdo, int $repairId, string $oldStatus, string $newSt
 
 function get_job(PDO $pdo, int $repairId): array {
     $stmt = $pdo->prepare('
-        SELECT rj.*, c.customer_id, c.first_name, c.last_name, c.phone_number,
+        SELECT rj.*, sjob.quotation_amount, sjob.diagnostic_fee, sjob.total_paid,
+               sjob.customer_balance, sjob.warranty_expires_at,
+               c.customer_id, c.first_name, c.last_name, c.phone_number,
                cp.brand, cp.model, s.shop_name
         FROM repair_job rj
+        JOIN v_repair_job_summary sjob ON sjob.repair_id = rj.repair_id
         JOIN cellphone cp ON cp.cellphone_id = rj.cellphone_id
         JOIN customer c ON c.customer_id = cp.customer_id
         JOIN shop s ON s.shop_id = rj.shop_id
@@ -82,12 +85,13 @@ try {
 
         $stmt = $pdo->prepare('
             SELECT rj.repair_id, rj.job_number, rj.repair_status, rj.pickup_date,
-                   rj.quotation_amount, rj.diagnostic_fee, rj.customer_balance,
-                   rj.warranty_expires_at, rj.date_received,
+                   sjob.quotation_amount, sjob.diagnostic_fee, sjob.customer_balance,
+                   sjob.warranty_expires_at, rj.date_received,
                    TRIM(CONCAT(cp.brand, " ", cp.model)) AS device_name,
                    s.shop_name, s.contact_number AS shop_contact,
                    ri.claim_stub_number
             FROM repair_job rj
+            JOIN v_repair_job_summary sjob ON sjob.repair_id = rj.repair_id
             JOIN cellphone cp ON cp.cellphone_id = rj.cellphone_id
             JOIN customer c ON c.customer_id = cp.customer_id
             JOIN shop s ON s.shop_id = rj.shop_id
@@ -191,17 +195,13 @@ try {
 
         $requestNumber = 'RR-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
         $pdo->prepare('
-            INSERT INTO repair_request (request_number, customer_id, cellphone_id, shop_id, description, alternate_contact, accessories, estimated_pickup_date, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, "approved")
+            INSERT INTO repair_request (request_number, cellphone_id, shop_id, description, status)
+            VALUES (?, ?, ?, ?, "approved")
         ')->execute([
             $requestNumber,
-            $customerId,
             $cellphoneId,
             $branch,
             $problem,
-            trim($input['alternate_contact'] ?? ''),
-            trim($input['accessories'] ?? ''),
-            $pickupDate,
         ]);
         $requestId = (int)$pdo->lastInsertId();
 
@@ -224,16 +224,13 @@ try {
 
         $stub = 'CS-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
         $pdo->prepare('
-            INSERT INTO repair_intake (repair_id, request_id, mobile_number, alternate_contact, accessories, damage_description, estimated_pickup_date, claim_stub_number, created_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO repair_intake (repair_id, alternate_contact, accessories, damage_description, claim_stub_number, created_by)
+            VALUES (?, ?, ?, ?, ?, ?)
         ')->execute([
             $repairId,
-            $requestId,
-            $mobile,
             trim($input['alternate_contact'] ?? ''),
             trim($input['accessories'] ?? ''),
             trim($input['damage_description'] ?? ''),
-            $pickupDate,
             $stub,
             $userId,
         ]);
@@ -317,14 +314,8 @@ try {
             ->execute([$job['repair_id'], $amount, $diagFee, trim($input['quote_notes'] ?? ''), $userId]);
         $quoteId = (int)$pdo->lastInsertId();
 
-        // Compute already completed payments so balance stays accurate on re-quote
-        $paidStmt = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM payment WHERE repair_id = ? AND payment_status = "completed"');
-        $paidStmt->execute([$job['repair_id']]);
-        $alreadyPaid = (float)$paidStmt->fetchColumn();
-        $newBalance  = max(0, ($amount + $diagFee) - $alreadyPaid);
-
-        $pdo->prepare('UPDATE repair_job SET quotation_amount = ?, diagnostic_fee = ?, customer_balance = ?, repair_status = "waiting_approval" WHERE repair_id = ?')
-            ->execute([$amount, $diagFee, $newBalance, $job['repair_id']]);
+        $pdo->prepare('UPDATE repair_job SET repair_status = "waiting_approval" WHERE repair_id = ?')
+            ->execute([$job['repair_id']]);
 
         record_status($pdo, (int)$job['repair_id'], $job['repair_status'], 'waiting_approval', 'Quotation created: ₱' . number_format($amount, 2));
         $pdo->commit();
@@ -362,29 +353,15 @@ try {
             ->execute([$decision, $userId, $quote['quote_id']]);
 
         $next = $decision === 'approved' ? 'waiting_parts' : 'cancelled';
-
-        if ($decision === 'declined') {
-            // Only charge diagnostic fee when customer declines repair
-            $paidStmt = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM payment WHERE repair_id = ? AND payment_status = "completed"');
-            $paidStmt->execute([$job['repair_id']]);
-            $alreadyPaid = (float)$paidStmt->fetchColumn();
-            $declinedBalance = max(0, (float)$quote['diagnostic_fee'] - $alreadyPaid);
-            $pdo->prepare('UPDATE repair_job SET repair_status = ?, customer_balance = ? WHERE repair_id = ?')
-                ->execute([$next, $declinedBalance, $job['repair_id']]);
-        } else {
-            $pdo->prepare('UPDATE repair_job SET repair_status = ? WHERE repair_id = ?')
-                ->execute([$next, $job['repair_id']]);
-        }
+        $pdo->prepare('UPDATE repair_job SET repair_status = ? WHERE repair_id = ?')
+            ->execute([$next, $job['repair_id']]);
 
         $pdo->prepare('
-            INSERT INTO repair_quote_decision (quote_id, decision, customer_name, mobile_number, diagnostic_fee_charged, recorded_by)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO repair_quote_decision (quote_id, decision, recorded_by)
+            VALUES (?, ?, ?)
         ')->execute([
             $quote['quote_id'],
             $decision,
-            trim($input['customer_name'] ?? ($job['first_name'] . ' ' . $job['last_name'])),
-            $job['phone_number'],
-            $decision === 'declined' ? $quote['diagnostic_fee'] : 0,
             $userId,
         ]);
 
@@ -628,7 +605,6 @@ try {
                 date_released = NOW(),
                 release_approved_by = ?,
                 release_approved_at = NOW(),
-                warranty_expires_at = DATE_ADD(CURDATE(), INTERVAL warranty_days DAY),
                 phone_passcode_hash = NULL
             WHERE repair_id = ?
         ')->execute([$userId, $job['repair_id']]);

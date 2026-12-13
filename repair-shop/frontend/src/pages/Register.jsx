@@ -66,7 +66,7 @@ export default function Register() {
               <em>in one place.</em>
             </h1>
             <p className="auth-showcase-desc">
-              Create your RepairFlow customer account to submit repair requests online, view live
+              Create your Calibr customer account to submit repair requests online, view live
               repair milestones, review payment history, and manage all your devices.
             </p>
           </div>
@@ -97,8 +97,8 @@ export default function Register() {
         </div>
 
         <footer className="auth-showcase-footer">
-          <span>REPAIRFLOW CUSTOMER PORTAL</span>
-          <span>© {new Date().getFullYear()} RepairFlow</span>
+          <span>CALIBR CUSTOMER PORTAL</span>
+          <span>© {new Date().getFullYear()} Calibr</span>
         </footer>
       </section>
 
@@ -111,7 +111,7 @@ export default function Register() {
           <div className="auth-heading">
             <p className="eyebrow">GET STARTED</p>
             <h2>Create your account</h2>
-            <p>Fill in your details below to register as a RepairFlow customer.</p>
+            <p>Fill in your details below to register as a Calibr customer.</p>
           </div>
 
           {error && <div className="alert alert-error" role="alert">{error}</div>}

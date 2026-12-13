@@ -114,9 +114,9 @@ try {
             $sql = "
                 SELECT rj.repair_id, rj.job_number, rj.request_id, rj.shop_id, rj.cellphone_id,
                        rj.repair_status, rj.problem_description, rj.diagnosis, rj.labor_cost,
-                       rj.quotation_amount, rj.diagnostic_fee, rj.customer_balance,
+                       sjob.quotation_amount, sjob.diagnostic_fee, sjob.customer_balance,
                        rj.date_received, rj.pickup_date, rj.date_completed, rj.date_released,
-                       rj.warranty_days, rj.warranty_expires_at, rj.warranty_source_repair_id,
+                       rj.warranty_days, sjob.warranty_expires_at, rj.warranty_source_repair_id,
                        CONCAT(c.first_name, ' ', c.last_name) AS customer_name,
                        c.phone_number AS customer_phone,
                        cp.brand, cp.model, cp.device_type, cp.imei, cp.color,
@@ -125,6 +125,7 @@ try {
                        rj.technician_id, COALESCE(u.full_name, 'Unassigned') AS technician_name,
                        ri.claim_stub_number, ri.accessories, ri.damage_description
                 FROM repair_job rj
+                JOIN v_repair_job_summary sjob ON sjob.repair_id = rj.repair_id
                 JOIN cellphone cp ON cp.cellphone_id = rj.cellphone_id
                 JOIN customer c ON c.customer_id = cp.customer_id
                 JOIN shop s ON s.shop_id = rj.shop_id
@@ -154,7 +155,9 @@ try {
                 send_error('Valid repair_id is required', 400);
             }
             $stmt = $pdo->prepare("
-                SELECT rj.*, c.customer_id, c.user_id AS customer_user_id,
+                SELECT rj.*, sjob.quotation_amount, sjob.diagnostic_fee, sjob.total_paid,
+                       sjob.customer_balance, sjob.warranty_expires_at,
+                       c.customer_id, c.user_id AS customer_user_id,
                        CONCAT(c.first_name, ' ', c.last_name) AS customer_name,
                        c.phone_number AS customer_phone, c.address AS customer_address,
                        cp.brand, cp.model, cp.device_type, cp.imei, cp.color,
@@ -163,8 +166,9 @@ try {
                        COALESCE(t.full_name, 'Unassigned') AS technician_name,
                        COALESCE(cb.full_name, 'System') AS created_by_name,
                        ri.claim_stub_number, ri.accessories, ri.damage_description,
-                       ri.alternate_contact, ri.estimated_pickup_date
+                       ri.alternate_contact
                 FROM repair_job rj
+                JOIN v_repair_job_summary sjob ON sjob.repair_id = rj.repair_id
                 JOIN cellphone cp ON cp.cellphone_id = rj.cellphone_id
                 JOIN customer c ON c.customer_id = cp.customer_id
                 JOIN shop s ON s.shop_id = rj.shop_id
@@ -224,15 +228,15 @@ try {
             $params = [];
             $sql = "
                 SELECT rr.request_id, rr.request_number, rr.description, rr.request_date, rr.status,
-                       rr.shop_id, rr.alternate_contact, rr.accessories, rr.estimated_pickup_date,
+                       rr.shop_id,
                        CONCAT(c.first_name, ' ', c.last_name) AS customer_name,
                        c.phone_number AS customer_phone,
                        TRIM(CONCAT(cp.brand, ' ', cp.model)) AS device_name,
                        s.shop_name,
                        rj.repair_id, rj.job_number, rj.repair_status
                 FROM repair_request rr
-                JOIN customer c ON c.customer_id = rr.customer_id
                 JOIN cellphone cp ON cp.cellphone_id = rr.cellphone_id
+                JOIN customer c ON c.customer_id = cp.customer_id
                 JOIN shop s ON s.shop_id = rr.shop_id
                 LEFT JOIN repair_job rj ON rj.request_id = rr.request_id
                 WHERE 1=1
@@ -278,13 +282,14 @@ try {
             $params = [];
             $sql = "
                 SELECT p.payment_id, p.repair_id, p.amount, p.payment_date, p.payment_method, p.payment_status,
-                       rj.job_number, rj.customer_balance, rj.repair_status,
+                       rj.job_number, sjob.customer_balance, rj.repair_status,
                        CONCAT(c.first_name, ' ', c.last_name) AS customer_name,
                        TRIM(CONCAT(cp.brand, ' ', cp.model)) AS device_name,
                        s.shop_name,
                        pr.receipt_number, pr.issued_at
                 FROM payment p
                 JOIN repair_job rj ON rj.repair_id = p.repair_id
+                JOIN v_repair_job_summary sjob ON sjob.repair_id = rj.repair_id
                 JOIN cellphone cp ON cp.cellphone_id = rj.cellphone_id
                 JOIN customer c ON c.customer_id = cp.customer_id
                 JOIN shop s ON s.shop_id = rj.shop_id
@@ -399,17 +404,18 @@ try {
             $claimsStmt->execute($params);
 
             $eligibleStmt = $pdo->prepare("
-                SELECT orig.repair_id, orig.job_number, orig.warranty_expires_at, orig.shop_id,
+                SELECT orig.repair_id, orig.job_number, sjob.warranty_expires_at, orig.shop_id,
                        CONCAT(c.first_name, ' ', c.last_name) AS customer_name,
                        TRIM(CONCAT(cp.brand, ' ', cp.model)) AS device_name,
                        s.shop_name
                 FROM repair_job orig
+                JOIN v_repair_job_summary sjob ON sjob.repair_id = orig.repair_id
                 JOIN cellphone cp ON cp.cellphone_id = orig.cellphone_id
                 JOIN customer c ON c.customer_id = cp.customer_id
                 JOIN shop s ON s.shop_id = orig.shop_id
                 WHERE orig.repair_status = 'released'
-                  AND orig.warranty_expires_at IS NOT NULL
-                  AND orig.warranty_expires_at >= CURDATE()
+                  AND sjob.warranty_expires_at IS NOT NULL
+                  AND sjob.warranty_expires_at >= CURDATE()
                   $scopeSql
                 ORDER BY orig.date_released DESC
             ");
@@ -445,7 +451,7 @@ try {
             $payments->execute($params);
             $paymentSummary = $payments->fetch();
 
-            $balStmt = $pdo->prepare("SELECT COALESCE(SUM(customer_balance), 0) AS outstanding_balance FROM repair_job rj $scope");
+            $balStmt = $pdo->prepare("SELECT COALESCE(SUM(sjob.customer_balance), 0) AS outstanding_balance FROM repair_job rj JOIN v_repair_job_summary sjob ON sjob.repair_id = rj.repair_id $scope");
             $balStmt->execute($params);
             $paymentSummary['outstanding_balance'] = $balStmt->fetchColumn();
 
@@ -524,7 +530,7 @@ try {
                 $paymentStatus = 'completed';
             }
 
-            $jobStmt = $pdo->prepare('SELECT repair_id, customer_balance, shop_id FROM repair_job WHERE repair_id = ?');
+            $jobStmt = $pdo->prepare('SELECT repair_id, shop_id FROM repair_job WHERE repair_id = ?');
             $jobStmt->execute([$repairId]);
             $job = $jobStmt->fetch();
             if (!$job || (!$isOwner && (int)$job['shop_id'] !== (int)$shopId)) {
@@ -538,8 +544,6 @@ try {
 
             $receiptNumber = null;
             if ($paymentStatus === 'completed') {
-                $pdo->prepare('UPDATE repair_job SET customer_balance = GREATEST(0, customer_balance - ?) WHERE repair_id = ?')
-                    ->execute([$amount, $repairId]);
                 $receiptNumber = 'RC-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
                 $pdo->prepare('INSERT INTO payment_receipt (payment_id, receipt_number, issued_by) VALUES (?, ?, ?)')
                     ->execute([$paymentId, $receiptNumber, $userId]);
@@ -596,8 +600,8 @@ try {
             $cellphoneId = (int)$pdo->lastInsertId();
 
             $number = 'RR-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
-            $pdo->prepare('INSERT INTO repair_request (request_number, customer_id, cellphone_id, shop_id, description) VALUES (?, ?, ?, ?, ?)')
-                ->execute([$number, $customer['customer_id'], $cellphoneId, $requestShopId, $description]);
+            $pdo->prepare('INSERT INTO repair_request (request_number, cellphone_id, shop_id, description) VALUES (?, ?, ?, ?)')
+                ->execute([$number, $cellphoneId, $requestShopId, $description]);
             $requestId = (int)$pdo->lastInsertId();
 
             $jobNumber = 'RJ-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
@@ -806,8 +810,6 @@ try {
 
             $receiptNumber = null;
             if ($payment['payment_status'] !== 'completed' && $newStatus === 'completed') {
-                $pdo->prepare('UPDATE repair_job SET customer_balance = GREATEST(0, customer_balance - ?) WHERE repair_id = ?')
-                    ->execute([$payment['amount'], $payment['repair_id']]);
                 $existingReceipt = $pdo->prepare('SELECT receipt_number FROM payment_receipt WHERE payment_id = ?');
                 $existingReceipt->execute([$paymentId]);
                 $receiptNumber = $existingReceipt->fetchColumn();
@@ -816,9 +818,6 @@ try {
                     $pdo->prepare('INSERT INTO payment_receipt (payment_id, receipt_number, issued_by) VALUES (?, ?, ?)')
                         ->execute([$paymentId, $receiptNumber, $userId]);
                 }
-            } elseif ($payment['payment_status'] === 'completed' && $newStatus === 'refunded') {
-                $pdo->prepare('UPDATE repair_job SET customer_balance = customer_balance + ? WHERE repair_id = ?')
-                    ->execute([$payment['amount'], $payment['repair_id']]);
             }
             $pdo->commit();
             log_activity($pdo, $userId, 'update_payment_' . $newStatus, 'payment', $paymentId);

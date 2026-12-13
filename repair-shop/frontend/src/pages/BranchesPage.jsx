@@ -65,7 +65,7 @@ export default function BranchesPage() {
         <div>
           <p className="eyebrow">OWNER CONTROLS</p>
           <h1>Branches</h1>
-          <p className="page-subtitle">Manage all RepairFlow branch locations from one shared database.</p>
+          <p className="page-subtitle">Manage all Calibr branch locations from one shared database.</p>
         </div>
       </header>
 

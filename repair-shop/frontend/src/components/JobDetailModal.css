@@ -43,11 +43,11 @@
 }
 
 .text-amber {
-  color: #fcd34d !important;
+  color: var(--copper) !important;
 }
 
 .text-green {
-  color: #6ee7b7 !important;
+  color: var(--accent) !important;
 }
 
 .detail-notes-row,
@@ -86,10 +86,10 @@
 }
 
 .detail-actions-panel {
-  padding: 16px;
+  padding: 18px;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(16, 185, 129, 0.28);
-  background: rgba(16, 185, 129, 0.05);
+  border: 1px solid var(--accent-border);
+  background: #f3f7f4;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -162,10 +162,11 @@
 .receipt-tag {
   display: inline-block;
   margin-left: 8px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent-bright);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--copper-soft);
+  border: 1px solid var(--copper-border);
+  color: var(--copper-hover);
   font-size: 12px;
   font-weight: 600;
 }

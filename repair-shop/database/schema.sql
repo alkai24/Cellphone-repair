@@ -1,6 +1,6 @@
 -- --------------------------------------------------------------
--- Database schema for RepairFlow Multi-Branch Repair Shop System
--- Consolidated v2 schema (fresh installation ready)
+-- Database schema for Calibr Multi-Branch Repair Shop System
+-- Strict 3NF Consolidated Schema (fresh installation ready)
 -- --------------------------------------------------------------
 
 CREATE DATABASE IF NOT EXISTS `repair_shop_db`
@@ -96,22 +96,16 @@ CREATE TABLE IF NOT EXISTS `cellphone` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- --------------------------------------------------------------
--- Table: repair_request
+-- Table: repair_request (Strict 3NF: customer reachable via cellphone_id)
 -- --------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `repair_request` (
-    `request_id`            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    `request_number`        VARCHAR(20) NOT NULL UNIQUE,
-    `customer_id`           INT UNSIGNED NOT NULL,
-    `cellphone_id`          INT UNSIGNED NOT NULL,
-    `shop_id`               INT UNSIGNED NOT NULL,
-    `description`           TEXT NOT NULL,
-    `alternate_contact`     VARCHAR(150) NULL,
-    `accessories`           TEXT NULL,
-    `estimated_pickup_date` DATE NULL,
-    `request_date`          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `status`                ENUM('pending','approved','declined','cancelled') NOT NULL DEFAULT 'pending',
-    CONSTRAINT `fk_req_customer` FOREIGN KEY (`customer_id`) REFERENCES `customer`(`customer_id`)
-        ON DELETE RESTRICT ON UPDATE CASCADE,
+    `request_id`     INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `request_number` VARCHAR(20) NOT NULL UNIQUE,
+    `cellphone_id`   INT UNSIGNED NOT NULL,
+    `shop_id`        INT UNSIGNED NOT NULL,
+    `description`    TEXT NOT NULL,
+    `request_date`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `status`         ENUM('pending','approved','declined','cancelled') NOT NULL DEFAULT 'pending',
     CONSTRAINT `fk_req_cellphone` FOREIGN KEY (`cellphone_id`) REFERENCES `cellphone`(`cellphone_id`)
         ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_req_shop` FOREIGN KEY (`shop_id`) REFERENCES `shop`(`shop_id`)
@@ -119,7 +113,7 @@ CREATE TABLE IF NOT EXISTS `repair_request` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- --------------------------------------------------------------
--- Table: repair_job
+-- Table: repair_job (Strict 3NF: derived balance/warranty in v_repair_job_summary)
 -- --------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `repair_job` (
     `repair_id`                  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -145,9 +139,6 @@ CREATE TABLE IF NOT EXISTS `repair_job` (
         'unrepairable'
     ) NOT NULL DEFAULT 'received',
     `labor_cost`                 DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-    `quotation_amount`           DECIMAL(10,2) NULL,
-    `diagnostic_fee`             DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-    `customer_balance`           DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     `estimated_completion_at`    DATETIME NULL,
     `pickup_date`                DATE NULL,
     `date_completed`             DATETIME NULL,
@@ -155,7 +146,6 @@ CREATE TABLE IF NOT EXISTS `repair_job` (
     `release_approved_by`        INT UNSIGNED NULL,
     `release_approved_at`        DATETIME NULL,
     `warranty_days`              INT UNSIGNED NOT NULL DEFAULT 30,
-    `warranty_expires_at`        DATE NULL,
     `warranty_source_repair_id`  INT UNSIGNED NULL,
     `phone_passcode_hash`        VARCHAR(255) NULL,
     CONSTRAINT `fk_job_request` FOREIGN KEY (`request_id`) REFERENCES `repair_request`(`request_id`)
@@ -167,29 +157,28 @@ CREATE TABLE IF NOT EXISTS `repair_job` (
     CONSTRAINT `fk_job_createdby` FOREIGN KEY (`created_by`) REFERENCES `user`(`user_id`)
         ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_job_technician` FOREIGN KEY (`technician_id`) REFERENCES `user`(`user_id`)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT `fk_job_release_approver` FOREIGN KEY (`release_approved_by`) REFERENCES `user`(`user_id`)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT `fk_job_warranty_source` FOREIGN KEY (`warranty_source_repair_id`) REFERENCES `repair_job`(`repair_id`)
         ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- --------------------------------------------------------------
--- Table: repair_intake
+-- Table: repair_intake (Strict 3NF: customer phone & pickup date in parent tables)
 -- --------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `repair_intake` (
     `intake_id`             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     `repair_id`             INT UNSIGNED NOT NULL UNIQUE,
-    `request_id`            INT UNSIGNED NULL,
-    `mobile_number`         VARCHAR(30) NOT NULL,
     `alternate_contact`     VARCHAR(150) NULL,
     `accessories`           TEXT NULL,
     `damage_description`    TEXT NULL,
-    `estimated_pickup_date` DATE NULL,
     `claim_stub_number`     VARCHAR(30) NOT NULL UNIQUE,
     `claim_stub_printed_at` DATETIME NULL,
     `created_by`            INT UNSIGNED NOT NULL,
     `created_at`            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT `fk_intake_job` FOREIGN KEY (`repair_id`) REFERENCES `repair_job`(`repair_id`)
         ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `fk_intake_request` FOREIGN KEY (`request_id`) REFERENCES `repair_request`(`request_id`)
-        ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT `fk_intake_creator` FOREIGN KEY (`created_by`) REFERENCES `user`(`user_id`)
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -211,7 +200,7 @@ CREATE TABLE IF NOT EXISTS `repair_damage_photo` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- --------------------------------------------------------------
--- Table: repair_quote & repair_quote_decision
+-- Table: repair_quote & repair_quote_decision (Strict 3NF)
 -- --------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `repair_quote` (
     `quote_id`       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -233,14 +222,11 @@ CREATE TABLE IF NOT EXISTS `repair_quote` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `repair_quote_decision` (
-    `decision_id`            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    `quote_id`               INT UNSIGNED NOT NULL,
-    `decision`               ENUM('approved','declined') NOT NULL,
-    `customer_name`          VARCHAR(150) NULL,
-    `mobile_number`          VARCHAR(30) NOT NULL,
-    `diagnostic_fee_charged` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-    `recorded_by`            INT UNSIGNED NOT NULL,
-    `created_at`             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `decision_id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `quote_id`    INT UNSIGNED NOT NULL UNIQUE,
+    `decision`    ENUM('approved','declined') NOT NULL,
+    `recorded_by` INT UNSIGNED NOT NULL,
+    `created_at`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT `fk_quote_decision_quote` FOREIGN KEY (`quote_id`) REFERENCES `repair_quote`(`quote_id`)
         ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `fk_quote_decision_user` FOREIGN KEY (`recorded_by`) REFERENCES `user`(`user_id`)
@@ -460,5 +446,46 @@ CREATE TABLE IF NOT EXISTS `activity_log` (
         ON DELETE RESTRICT ON UPDATE CASCADE,
     INDEX `idx_table_record` (`table_name`, `record_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- --------------------------------------------------------------
+-- View: v_repair_job_summary (Computes derived values in strict 3NF)
+-- --------------------------------------------------------------
+CREATE OR REPLACE VIEW `v_repair_job_summary` AS
+SELECT
+    rj.`repair_id`,
+    COALESCE(q.`amount`, 0.00) AS `quotation_amount`,
+    COALESCE(q.`diagnostic_fee`, 0.00) AS `diagnostic_fee`,
+    COALESCE(pay.`total_paid`, 0.00) AS `total_paid`,
+    GREATEST(
+        0.00,
+        (
+            CASE
+                WHEN q.`quote_status` = 'declined' THEN COALESCE(q.`diagnostic_fee`, 0.00)
+                WHEN q.`quote_id` IS NOT NULL THEN COALESCE(q.`amount`, 0.00) + COALESCE(q.`diagnostic_fee`, 0.00)
+                ELSE 0.00
+            END
+        ) - COALESCE(pay.`total_paid`, 0.00)
+    ) AS `customer_balance`,
+    CASE
+        WHEN rj.`date_released` IS NOT NULL
+        THEN DATE_ADD(DATE(rj.`date_released`), INTERVAL rj.`warranty_days` DAY)
+        ELSE NULL
+    END AS `warranty_expires_at`
+FROM `repair_job` rj
+LEFT JOIN `repair_quote` q
+    ON q.`quote_id` = (
+        SELECT rq2.`quote_id`
+        FROM `repair_quote` rq2
+        WHERE rq2.`repair_id` = rj.`repair_id`
+          AND rq2.`quote_status` <> 'superseded'
+        ORDER BY rq2.`quote_id` DESC
+        LIMIT 1
+    )
+LEFT JOIN (
+    SELECT `repair_id`, SUM(`amount`) AS `total_paid`
+    FROM `payment`
+    WHERE `payment_status` = 'completed'
+    GROUP BY `repair_id`
+) pay ON pay.`repair_id` = rj.`repair_id`;
 
 SET FOREIGN_KEY_CHECKS = 1;

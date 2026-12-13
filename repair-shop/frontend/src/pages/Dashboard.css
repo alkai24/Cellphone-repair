@@ -14,7 +14,7 @@
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  padding: 20px;
+  padding: 22px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   background: var(--surface);
@@ -32,7 +32,7 @@
 
 .stat-icon.tone-green {
   background: var(--accent-soft);
-  color: var(--accent-bright);
+  color: var(--accent);
 }
 
 .stat-icon.tone-blue {
@@ -41,13 +41,13 @@
 }
 
 .stat-icon.tone-amber {
-  background: var(--amber-soft);
-  color: var(--amber);
+  background: var(--copper-soft);
+  color: var(--copper);
 }
 
 .stat-icon.tone-purple {
-  background: var(--purple-soft);
-  color: var(--purple);
+  background: #ecefeb;
+  color: var(--text);
 }
 
 .stat-copy span {
@@ -90,13 +90,19 @@
   color: var(--text-muted);
 }
 
-/* Customer Tracker */
+/* Customer Tracker — Deep Alpine Sage Banner with Warm Copper Active Step */
 .tracking-card {
-  padding: 26px;
+  padding: 28px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, #0d3b2c 0%, #122836 100%);
-  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: linear-gradient(135deg, #2b4030 0%, #1c281f 100%);
+  border: 1px solid #38523e;
+  color: #f4f7f4;
   margin-bottom: 24px;
+  box-shadow: var(--shadow-md);
+}
+
+.tracking-card .eyebrow {
+  color: #e7a17a;
 }
 
 .tracking-top {
@@ -109,12 +115,13 @@
 
 .tracking-top h2 {
   font-size: 24px;
+  color: #ffffff;
 }
 
 .tracking-top p:last-child {
   margin-top: 6px;
   font-size: 14.5px;
-  color: var(--text-secondary);
+  color: #cbd5cd;
 }
 
 .repair-stepper {
@@ -125,20 +132,20 @@
 }
 
 .stepper-item {
-  padding: 12px;
+  padding: 14px;
   border-radius: var(--radius-sm);
-  background: rgba(13, 17, 23, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .stepper-item.done {
-  border-color: rgba(16, 185, 129, 0.55);
-  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(181, 212, 187, 0.45);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .stepper-item.active {
-  border-color: rgba(56, 189, 248, 0.7);
-  background: rgba(56, 189, 248, 0.16);
+  border-color: #d98659;
+  background: rgba(196, 106, 59, 0.24);
 }
 
 .stepper-index {
@@ -147,32 +154,33 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
   font-size: 12.5px;
   font-weight: 700;
   margin-bottom: 8px;
 }
 
 .stepper-item.done .stepper-index {
-  background: var(--accent);
-  color: #04130d;
+  background: #dce8de;
+  color: #1c281f;
 }
 
 .stepper-item.active .stepper-index {
-  background: var(--blue);
-  color: #04130d;
+  background: var(--copper);
+  color: #ffffff;
 }
 
 .stepper-item strong {
   display: block;
   font-size: 14px;
-  color: var(--text);
+  color: #ffffff;
 }
 
 .stepper-item small {
   display: block;
   font-size: 12px;
-  color: var(--text-muted);
+  color: #c5d1c7;
   margin-top: 2px;
 }
 
@@ -185,11 +193,11 @@
 
 .activity-list {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 .activity-item {
-  padding: 12px 14px;
+  padding: 14px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -214,10 +222,11 @@
 }
 
 .payment-highlight {
-  font-size: 32px;
+  font-size: 34px;
   font-weight: 700;
   color: var(--text);
   margin: 6px 0 8px;
+  letter-spacing: -0.02em;
 }
 
 .payment-note {

@@ -76,8 +76,8 @@ export default function Login() {
         </div>
 
         <footer className="auth-showcase-footer">
-          <span>REPAIRFLOW SYSTEM</span>
-          <span>© {new Date().getFullYear()} RepairFlow</span>
+          <span>CALIBR OPERATIONS</span>
+          <span>© {new Date().getFullYear()} Calibr</span>
         </footer>
       </section>
 
@@ -90,7 +90,7 @@ export default function Login() {
           <div className="auth-heading">
             <p className="eyebrow">WELCOME BACK</p>
             <h2>Sign in to your account</h2>
-            <p>Enter your username or email to access your RepairFlow workspace.</p>
+            <p>Enter your username or email to access your Calibr workspace.</p>
           </div>
 
           {error && <div className="alert alert-error" role="alert">{error}</div>}

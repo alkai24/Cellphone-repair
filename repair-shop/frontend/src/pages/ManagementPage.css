@@ -12,13 +12,13 @@
 
 .filter-pill {
   min-height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
+  padding: 0 15px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.16s ease;
 }
@@ -26,12 +26,14 @@
 .filter-pill:hover {
   border-color: var(--accent);
   color: var(--text);
+  background: var(--surface-2);
 }
 
 .filter-pill.active {
-  background: var(--accent-soft);
+  background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent-bright);
+  color: #ffffff;
+  font-weight: 600;
 }
 
 .report-grid {
@@ -61,7 +63,7 @@
 }
 
 .report-metric.metric-warn strong {
-  color: #fcd34d;
+  color: var(--copper);
 }
 
 .receipt-body {
@@ -89,7 +91,7 @@
 }
 
 .receipt-total strong {
-  color: var(--accent-bright);
+  color: var(--accent);
 }
 
 @media (max-width: 1020px) {

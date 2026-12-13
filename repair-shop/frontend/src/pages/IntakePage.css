@@ -23,14 +23,14 @@
 }
 
 .intake-step {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--accent-soft);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  color: var(--accent-bright);
+  background: var(--copper-soft);
+  border: 1px solid var(--copper-border);
+  color: var(--copper);
   font-size: 13px;
   font-weight: 700;
   flex: 0 0 auto;
@@ -52,7 +52,8 @@
 }
 
 .lookup-note {
-  color: var(--accent-bright) !important;
+  color: var(--accent) !important;
+  font-weight: 600 !important;
   font-size: 13px !important;
 }
 
@@ -64,7 +65,8 @@
 
 .claim-stub-card {
   margin-bottom: 24px;
-  border-color: rgba(16, 185, 129, 0.45);
+  border-color: var(--accent-border);
+  background: var(--surface);
 }
 
 .stub-header {

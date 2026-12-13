@@ -1,8 +1,23 @@
 .public-status-page {
   min-height: 100vh;
-  background:
-    radial-gradient(circle at 80% 0%, rgba(16, 185, 129, 0.12), transparent 40%),
-    var(--bg);
+  background: var(--bg-hero);
+  position: relative;
+}
+
+.public-status-page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.7;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='600' viewBox='0 0 900 600' fill='none'%3E%3Cg stroke='%23ffffff' stroke-width='1.5' stroke-opacity='0.85'%3E%3Cpath d='M-40 90C90 30 220 150 360 110C500 70 610 -10 760 40C840 66 890 110 950 95'/%3E%3Cpath d='M-50 180C80 120 190 250 350 210C510 170 620 90 790 150C860 175 900 205 950 195'/%3E%3Cpath d='M-30 310C110 260 240 370 400 320C560 270 680 210 830 270C885 292 920 315 960 305'/%3E%3Cpath d='M-40 430C120 390 260 490 420 440C580 390 700 340 850 405C900 426 930 440 960 435'/%3E%3Cellipse cx='495' cy='275' rx='95' ry='64' transform='rotate(-14 495 275)'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 960px 640px;
+}
+
+.status-nav,
+.status-container {
+  position: relative;
+  z-index: 1;
 }
 
 .status-nav {
@@ -23,17 +38,18 @@
 
 .status-container {
   max-width: 720px;
-  margin: 28px auto 64px;
+  margin: 24px auto 64px;
   padding: 0 20px;
 }
 
 .status-card {
   padding: 36px;
+  box-shadow: var(--shadow-md);
 }
 
 .status-card h1 {
   font-size: 36px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
 .status-lead {
@@ -55,7 +71,7 @@
   margin-top: 28px;
   padding: 24px;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  border: 1px solid var(--accent-border);
   background: var(--surface-2);
 }
 
@@ -71,7 +87,7 @@
   display: block;
   font-size: 13px;
   font-weight: 700;
-  color: var(--accent-bright);
+  color: var(--copper);
   margin-bottom: 4px;
 }
 
@@ -129,7 +145,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--accent-bright);
+  background: var(--copper);
   margin-top: 6px;
   flex: 0 0 auto;
 }

@@ -10,7 +10,7 @@ INSERT IGNORE INTO `role` (role_id, role_name, description) VALUES
 (6, 'cashier', 'Branch cashier: intake, payments, receipts, and release processing');
 
 INSERT INTO `user` (shop_id, full_name, username, email, password_hash, account_status)
-VALUES (NULL, 'System Owner', 'owner', 'owner@repairflow.local', '$2y$10$IUWDHm.p0tpp0fSpgt7lQ.MV6vjpEmE/HkSWmIkvWvRhWvoL5BFbO', 'active');
+VALUES (NULL, 'System Owner', 'owner', 'owner@calibr.local', '$2y$10$IUWDHm.p0tpp0fSpgt7lQ.MV6vjpEmE/HkSWmIkvWvRhWvoL5BFbO', 'active');
 SET @owner_id = LAST_INSERT_ID();
 
 INSERT INTO `shop` (shop_name, barangay, city, address, contact_number, status, owner_id)
@@ -26,25 +26,25 @@ INSERT INTO user_role (user_id, role_id) SELECT @owner_id, role_id FROM `role` W
 
 -- Branch Manager
 INSERT INTO `user` (shop_id, full_name, username, email, password_hash, account_status)
-VALUES (@shop_id, 'Branch Manager', 'manager_s1', 'manager@repairflow.local', '$2y$10$IUWDHm.p0tpp0fSpgt7lQ.MV6vjpEmE/HkSWmIkvWvRhWvoL5BFbO', 'active');
+VALUES (@shop_id, 'Branch Manager', 'manager_s1', 'manager@calibr.local', '$2y$10$IUWDHm.p0tpp0fSpgt7lQ.MV6vjpEmE/HkSWmIkvWvRhWvoL5BFbO', 'active');
 SET @manager_id = LAST_INSERT_ID();
 INSERT INTO user_role (user_id, role_id) SELECT @manager_id, role_id FROM `role` WHERE role_name = 'branch_manager';
 
 -- Cashier
 INSERT INTO `user` (shop_id, full_name, username, email, password_hash, account_status)
-VALUES (@shop_id, 'Cashier One', 'cashier_s1', 'cashier@repairflow.local', '$2y$10$IUWDHm.p0tpp0fSpgt7lQ.MV6vjpEmE/HkSWmIkvWvRhWvoL5BFbO', 'active');
+VALUES (@shop_id, 'Cashier One', 'cashier_s1', 'cashier@calibr.local', '$2y$10$IUWDHm.p0tpp0fSpgt7lQ.MV6vjpEmE/HkSWmIkvWvRhWvoL5BFbO', 'active');
 SET @cashier_id = LAST_INSERT_ID();
 INSERT INTO user_role (user_id, role_id) SELECT @cashier_id, role_id FROM `role` WHERE role_name = 'cashier';
 
 -- Technician
 INSERT INTO `user` (shop_id, full_name, username, email, password_hash, account_status)
-VALUES (@shop_id, 'Tech One', 'tech_s1', 'tech@repairflow.local', '$2y$10$IUWDHm.p0tpp0fSpgt7lQ.MV6vjpEmE/HkSWmIkvWvRhWvoL5BFbO', 'active');
+VALUES (@shop_id, 'Tech One', 'tech_s1', 'tech@calibr.local', '$2y$10$IUWDHm.p0tpp0fSpgt7lQ.MV6vjpEmE/HkSWmIkvWvRhWvoL5BFbO', 'active');
 SET @tech_id = LAST_INSERT_ID();
 INSERT INTO user_role (user_id, role_id) SELECT @tech_id, role_id FROM `role` WHERE role_name = 'technician';
 
 -- Customer
 INSERT INTO `user` (shop_id, full_name, username, email, password_hash, account_status)
-VALUES (NULL, 'Customer One', 'customer', 'customer@repairflow.local', '$2y$10$IUWDHm.p0tpp0fSpgt7lQ.MV6vjpEmE/HkSWmIkvWvRhWvoL5BFbO', 'active');
+VALUES (NULL, 'Customer One', 'customer', 'customer@calibr.local', '$2y$10$IUWDHm.p0tpp0fSpgt7lQ.MV6vjpEmE/HkSWmIkvWvRhWvoL5BFbO', 'active');
 SET @customer_user_id = LAST_INSERT_ID();
 INSERT INTO user_role (user_id, role_id) SELECT @customer_user_id, role_id FROM `role` WHERE role_name = 'customer';
 
@@ -62,15 +62,19 @@ INSERT INTO spare_part (shop_id, part_name, compatible_model, stock_quantity, un
 (@shop_id, 'USB-C Charging Port', 'Universal Android', 3, 450.00, 5),
 (@shop2_id, 'iPhone 12 OLED Screen', 'iPhone 12', 6, 2200.00, 2);
 
-INSERT INTO repair_job (job_number, shop_id, cellphone_id, created_by, technician_id, problem_description, diagnosis, repair_status, labor_cost, quotation_amount, diagnostic_fee, customer_balance, pickup_date)
-VALUES ('RJ-2026-0001', @shop_id, @cellphone_id, @cashier_id, @tech_id, 'Cracked OLED display and weak touch response', 'Front glass and OLED panel damaged; replacement required', 'repairing', 500.00, 3000.00, 200.00, 2000.00, DATE_ADD(CURDATE(), INTERVAL 2 DAY));
+INSERT INTO repair_job (job_number, shop_id, cellphone_id, created_by, technician_id, problem_description, diagnosis, repair_status, labor_cost, pickup_date)
+VALUES ('RJ-2026-0001', @shop_id, @cellphone_id, @cashier_id, @tech_id, 'Cracked OLED display and weak touch response', 'Front glass and OLED panel damaged; replacement required', 'repairing', 500.00, DATE_ADD(CURDATE(), INTERVAL 2 DAY));
 SET @repair_id = LAST_INSERT_ID();
 
-INSERT INTO repair_intake (repair_id, mobile_number, accessories, damage_description, estimated_pickup_date, claim_stub_number, created_by)
-VALUES (@repair_id, '09998887777', 'Clear silicone case', 'Hairline cracks across upper screen', DATE_ADD(CURDATE(), INTERVAL 2 DAY), 'CS-2026-0001', @cashier_id);
+INSERT INTO repair_intake (repair_id, accessories, damage_description, claim_stub_number, created_by)
+VALUES (@repair_id, 'Clear silicone case', 'Hairline cracks across upper screen', 'CS-2026-0001', @cashier_id);
 
 INSERT INTO repair_quote (repair_id, amount, diagnostic_fee, quote_notes, quote_status, created_by, decided_by, decided_at)
 VALUES (@repair_id, 3000.00, 200.00, 'Includes OLED replacement + labor', 'approved', @tech_id, @cashier_id, NOW());
+SET @quote_id = LAST_INSERT_ID();
+
+INSERT INTO repair_quote_decision (quote_id, decision, recorded_by)
+VALUES (@quote_id, 'approved', @cashier_id);
 
 INSERT INTO repair_status_history (repair_id, old_status, new_status, changed_by, note) VALUES
 (@repair_id, 'new', 'received', @cashier_id, 'Device received at counter'),
