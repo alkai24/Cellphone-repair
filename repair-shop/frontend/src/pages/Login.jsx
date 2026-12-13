@@ -76,7 +76,7 @@ export default function Login() {
             <button className="login-button" type="submit" disabled={loading}>{loading ? 'Signing in…' : <>Sign in <Icon name="arrow" /></>}</button>
           </form>
           <div className="secure-note"><Icon name="shield" /> Your session is protected with secure authentication.</div>
-          <p className="login-help">New customer? <Link to="/register">Create an account</Link></p>
+          <p className="login-help">Customers do not need an account. <Link to="/status">Check repair status</Link> using your job number and mobile number.</p>
         </div>
       </section>
     </main>

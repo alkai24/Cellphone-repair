@@ -37,7 +37,7 @@ try {
             $params = [];
             $sql = "SELECT c.customer_id, c.first_name, c.last_name, c.phone_number, c.address, COUNT(DISTINCT rj.repair_id) AS repair_count
                     FROM customer c LEFT JOIN cellphone cp ON cp.customer_id = c.customer_id LEFT JOIN repair_job rj ON rj.cellphone_id = cp.cellphone_id";
-            if (!$isOwner && !$isCustomer) { $params[] = $shopId; $sql .= ' JOIN repair_job scoped_job ON scoped_job.cellphone_id = cp.cellphone_id AND scoped_job.shop_id = ?'; }
+            if (!$isOwner && !$isCustomer && !in_array('cashier', $roles, true)) { $params[] = $shopId; $sql .= ' JOIN repair_job scoped_job ON scoped_job.cellphone_id = cp.cellphone_id AND scoped_job.shop_id = ?'; }
             if ($isCustomer) { $params[] = $userId; $sql .= ' WHERE c.user_id = ?'; }
             $sql .= ' GROUP BY c.customer_id ORDER BY c.last_name, c.first_name';
             $stmt = $pdo->prepare($sql); $stmt->execute($params); send_json(['items' => $stmt->fetchAll()]);
@@ -91,6 +91,12 @@ try {
             $stmt = $pdo->prepare($sql); $stmt->execute($params); send_json(['items' => $stmt->fetchAll()]);
         }
 
+        if ($resource === 'parts') {
+            $params = []; $sql = 'SELECT part_id, shop_id, part_name, compatible_model, stock_quantity, unit_price, reorder_level FROM spare_part WHERE 1=1';
+            if (!$isOwner) { $params[] = $shopId; $sql .= ' AND shop_id = ?'; }
+            $sql .= ' ORDER BY part_name'; $stmt = $pdo->prepare($sql); $stmt->execute($params); send_json(['items' => $stmt->fetchAll()]);
+        }
+
         if ($resource === 'shops') {
             if (!$isOwner) send_error('Only owners can manage branches', 403);
             $stmt = $pdo->query('SELECT shop_id, shop_name, barangay, city, address, contact_number, status FROM shop ORDER BY shop_name');
@@ -110,7 +116,7 @@ try {
             $params = [];
             $scope = $isOwner ? '' : ' WHERE rj.shop_id = ?';
             if (!$isOwner) $params[] = $shopId;
-            $jobs = $pdo->prepare("SELECT COUNT(*) total, SUM(repair_status = 'pending') pending, SUM(repair_status = 'in_progress') in_progress, SUM(repair_status = 'completed') completed FROM repair_job rj $scope");
+            $jobs = $pdo->prepare("SELECT COUNT(*) total, SUM(repair_status = 'received') pending, SUM(repair_status IN ('diagnosing','repairing','testing','waiting_parts')) in_progress, SUM(repair_status IN ('ready','released')) completed FROM repair_job rj $scope");
             $jobs->execute($params); $jobSummary = $jobs->fetch();
             $payments = $pdo->prepare("SELECT COALESCE(SUM(p.amount), 0) revenue FROM payment p JOIN repair_job rj ON rj.repair_id = p.repair_id $scope");
             $payments->execute($params); $paymentSummary = $payments->fetch();
@@ -134,14 +140,25 @@ try {
             $stmt->execute([$number, $input['shop_id'] ?: $shopId, $input['cellphone_id'], $userId, trim($input['problem_description'] ?? '')]); send_json(['message' => 'Repair job created', 'id' => $pdo->lastInsertId(), 'job_number' => $number], 201);
         }
         if ($resource === 'payments') {
-            if (!$isOwner && !$isTech && !$isReceptionist) send_error('Only owners, technicians, or receptionists can record payments', 403);
+            if (!$isOwner && !$isTech && !$isReceptionist && !in_array('cashier', $roles, true)) send_error('Only owners, technicians, cashiers, or receptionists can record payments', 403);
             $methodName = strtolower(trim($input['payment_method'] ?? 'online'));
             $methodName = str_replace([' ', '-'], '_', $methodName);
             if (in_array($methodName, ['gcash', 'maya', 'online_payment'], true)) $methodName = 'online';
             if (in_array($methodName, ['card', 'credit', 'debit_card'], true)) $methodName = 'credit_card';
             if (!in_array($methodName, ['cash', 'credit_card', 'online', 'bank_transfer'], true)) $methodName = 'online';
+            $paymentStatus = $input['payment_status'] ?? 'completed';
+            if (!in_array($paymentStatus, ['pending', 'completed', 'failed', 'refunded'], true)) $paymentStatus = 'pending';
+            $jobStmt = $pdo->prepare('SELECT repair_id, customer_balance, shop_id FROM repair_job WHERE repair_id = ?'); $jobStmt->execute([(int)$input['repair_id']]); $job = $jobStmt->fetch();
+            if (!$job || (!$isOwner && (int)$job['shop_id'] !== (int)$shopId)) send_error('Repair job was not found in your branch', 404);
+            $pdo->beginTransaction();
             $stmt = $pdo->prepare('INSERT INTO payment (repair_id, amount, payment_method, payment_status) VALUES (?, ?, ?, ?)');
-            $stmt->execute([$input['repair_id'], $input['amount'], $methodName, $input['payment_status'] ?? 'completed']); send_json(['message' => 'Payment instruction recorded', 'id' => $pdo->lastInsertId()], 201);
+            $stmt->execute([$input['repair_id'], $input['amount'], $methodName, $paymentStatus]); $paymentId = $pdo->lastInsertId();
+            if ($paymentStatus === 'completed') {
+                $pdo->prepare('UPDATE repair_job SET customer_balance = GREATEST(0, customer_balance - ?) WHERE repair_id = ?')->execute([$input['amount'], $input['repair_id']]);
+                $receipt = 'RC-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
+                $pdo->prepare('INSERT INTO payment_receipt (payment_id, receipt_number, issued_by) VALUES (?, ?, ?)')->execute([$paymentId, $receipt, $userId]);
+            }
+            $pdo->commit(); send_json(['message' => 'Payment recorded', 'id' => $paymentId], 201);
         }
         if ($resource === 'requests') {
             if (!$isCustomer) send_error('Only customers can submit repair requests', 403);
@@ -173,12 +190,17 @@ try {
         }
         if ($resource === 'staff') {
             if (!$isOwner) send_error('Only owners can create staff accounts', 403);
-            $roleStmt = $pdo->prepare('SELECT role_id FROM role WHERE role_name = ?'); $roleStmt->execute([$input['role'] ?? 'technician']); $roleId = $roleStmt->fetchColumn();
-            if (!$roleId) send_error('Invalid role', 400);
+            $requestedRoles = $input['roles'] ?? ($input['role'] ?? 'technician');
+            if (!is_array($requestedRoles)) $requestedRoles = preg_split('/\s*,\s*/', (string) $requestedRoles, -1, PREG_SPLIT_NO_EMPTY);
+            $requestedRoles = array_values(array_unique(array_map('trim', $requestedRoles)));
+            $allowedRoles = ['cashier', 'technician', 'receptionist', 'branch_manager'];
+            if (!$requestedRoles || array_diff($requestedRoles, $allowedRoles)) send_error('Choose valid staff roles: cashier, technician, receptionist, branch_manager', 400);
             $pdo->beginTransaction();
             $stmt = $pdo->prepare('INSERT INTO user (shop_id, full_name, username, password_hash, account_status) VALUES (?, ?, ?, ?, "active")');
             $stmt->execute([$input['shop_id'] ?: $shopId, $input['full_name'], $input['username'], password_hash($input['password'] ?: 'password123', PASSWORD_BCRYPT)]);
-            $id = $pdo->lastInsertId(); $pdo->prepare('INSERT INTO user_role (user_id, role_id) VALUES (?, ?)')->execute([$id, $roleId]); $pdo->commit(); send_json(['message' => 'Staff account created', 'id' => $id], 201);
+            $id = $pdo->lastInsertId(); $roleStmt = $pdo->prepare('SELECT role_id FROM role WHERE role_name = ?'); $roleInsert = $pdo->prepare('INSERT INTO user_role (user_id, role_id) VALUES (?, ?)');
+            foreach ($requestedRoles as $roleName) { $roleStmt->execute([$roleName]); $roleId = $roleStmt->fetchColumn(); if (!$roleId) { $pdo->rollBack(); send_error('Role is missing from the database: ' . $roleName, 400); } $roleInsert->execute([$id, $roleId]); }
+            $pdo->commit(); send_json(['message' => 'Staff account created', 'id' => $id, 'roles' => $requestedRoles], 201);
         }
         send_error('Unknown resource', 404);
     }
@@ -191,9 +213,11 @@ try {
             $stmt = $pdo->prepare($sql); $stmt->execute($params); send_json(['message' => 'Technician assigned']);
         }
         if (!$isOwner && !$isTech) send_error('Permission denied', 403);
-        $requestedStatus = $input['repair_status'] ?? 'pending';
+        $requestedStatus = $input['repair_status'] ?? 'received';
+        $legacyStatusMap = ['pending' => 'received', 'in_progress' => 'repairing', 'completed' => 'ready'];
+        $requestedStatus = $legacyStatusMap[$requestedStatus] ?? $requestedStatus;
         if ($isOwner && $requestedStatus !== 'released') send_error('Owners can only approve completed repairs for release', 403);
-        if ($isTech && !in_array($requestedStatus, ['in_progress', 'completed', 'cancelled'], true)) send_error('Technicians can update work progress only', 403);
+        if ($isTech && !in_array($requestedStatus, ['diagnosing', 'waiting_parts', 'repairing', 'testing', 'ready', 'cancelled', 'unrepairable'], true)) send_error('Technicians can update work progress only', 403);
         $params = [$requestedStatus]; $sql = 'UPDATE repair_job SET repair_status = ?';
         if (!empty($input['technician_id']) && ($isOwner || $isManager)) { $sql .= ', technician_id = ?'; $params[] = $input['technician_id']; }
         $params[] = $input['repair_id']; $sql .= ' WHERE repair_id = ?';

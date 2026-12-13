@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../api/client';
 import './Dashboard.css';
 import CustomerDashboardLive from './CustomerDashboard';
+import CashierDashboard from './CashierDashboard';
 
 function Icon({ name }) {
   const paths = { jobs: <><path d="M14.5 6.5a4.5 4.5 0 0 0-5.8 5.8L4 17a2.1 2.1 0 1 0 3 3l4.7-4.7a4.5 4.5 0 0 0 5.8-5.8l-2.8 2.1-2.5-2.5 2.3-2.6Z" /></>, users: <><circle cx="9" cy="8" r="3" /><path d="M3.5 19c.5-3 2.3-4.5 5.5-4.5s5 1.5 5.5 4.5M16 5.5a3 3 0 0 1 0 5.5M17 14.5c1.8.5 3 2 3.5 4.5" /></>, money: <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M7 10h.01M17 14h.01" /></>, check: <><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></>, clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>, arrow: <><path d="M4 12h15" /><path d="m13 6 6 6-6 6" /></> };
@@ -47,6 +48,7 @@ export default function Dashboard() {
   if (!user) return null;
   const roles = user.roles || [];
   if (roles.includes('owner')) return <OwnerDashboard user={user} />;
+  if (roles.includes('cashier') || roles.includes('receptionist')) return <CashierDashboard user={user} />;
   if (roles.includes('technician')) return <TechnicianDashboard user={user} />;
   return <CustomerDashboardLive user={user} />;
 }
