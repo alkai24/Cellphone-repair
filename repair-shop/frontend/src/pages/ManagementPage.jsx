@@ -1,29 +1,627 @@
-/* eslint-disable no-unused-vars */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import apiClient from '../api/client';
+import { Icon } from '../components/Icons';
+import JobDetailModal from '../components/JobDetailModal';
+import StatusPill from '../components/StatusPill';
+import { formatDate, formatDateTime, formatPeso, formatStatus } from '../utils/status';
 import './ManagementPage.css';
 
-const configs = { customers: ['Customers', 'Manage customer profiles and repair history.', 'Add customer'], jobs: ['Repair jobs', 'Track every device from intake to release.', 'Create repair job'], 'my-jobs': ['My assigned jobs', 'Update the repair work assigned to you.', null], 'my-history': ['Repair history', 'Review all your past and current repairs.', null], payments: ['Payments', 'Record and review repair payments.', 'Record payment'], reports: ['Reports', 'Live operational summary from your database.', null], shops: ['Branches', 'Manage your repair shop locations.', 'Add branch'], staff: ['Staff', 'Manage team accounts and role access.', 'Add staff'] };
+const CONFIGS = {
+  customers: ['Customers', 'Manage walk-in and registered customer profiles.', 'Add customer'],
+  jobs: ['Repair jobs', 'Click any job to diagnose, quote, collect payment, or release.', 'New intake'],
+  'my-jobs': ['Assigned jobs', 'Manage repair jobs assigned to you.', null],
+  'my-history': ['Repair history', 'Review all your past and active repairs.', null],
+  devices: ['My devices', 'All smartphones and devices registered under your account.', null],
+  payments: ['Payments & receipts', 'Collect payments, settle balances, and issue official receipts.', 'Record payment'],
+  reports: ['Operational reports', 'Live summary of jobs, revenue, and low stock items.', null],
+};
 
-function Status({ value }) { const tone = ['ready', 'released', 'completed'].includes(value) ? 'green' : ['repairing', 'testing', 'in_progress'].includes(value) ? 'blue' : 'gold'; return <span className={`status-pill ${tone}`}>{String(value || 'received').replaceAll('_', ' ')}</span>; }
-function ReportView({ data }) { const jobs = data?.jobs || {}; const payments = data?.payments || {}; const inventory = data?.inventory || {}; return <div className="report-grid"><div className="report-metric"><span>Total jobs</span><strong>{jobs.total || 0}</strong><small>{jobs.pending || 0} received</small></div><div className="report-metric"><span>In progress</span><strong>{jobs.in_progress || 0}</strong><small>{jobs.completed || 0} completed</small></div><div className="report-metric"><span>Total revenue</span><strong>₱{Number(payments.revenue || 0).toLocaleString()}</strong><small>Recorded payments</small></div><div className="report-metric warning"><span>Low stock items</span><strong>{inventory.low_stock || 0}</strong><small>Review inventory</small></div></div>; }
-function JobWorkflowActions({ item, isTech, isOwner, isCashier, onStatus, onError }) { const [mode, setMode] = useState(''); const [diagnosis, setDiagnosis] = useState(''); const [amount, setAmount] = useState(''); const [fee, setFee] = useState('0'); const [notes, setNotes] = useState(''); const [mobile, setMobile] = useState(''); const [decision, setDecision] = useState('approved'); const next = { received: ['diagnosing', 'Diagnose'], waiting_parts: ['repairing', 'Start repair'], repairing: ['testing', 'Test'], testing: ['ready', 'Set ready'] }[item.repair_status]; const submit = async (event) => { event.preventDefault(); try { if (mode === 'diagnosis') await apiClient.post('/workflow.php?action=diagnosis', { repair_id: item.repair_id, diagnosis }); if (mode === 'quote') await apiClient.post('/workflow.php?action=quote', { repair_id: item.repair_id, amount, diagnostic_fee: fee, quote_notes: notes }); if (mode === 'decision') await apiClient.post('/workflow.php?action=quote_decision', { repair_id: item.repair_id, decision, mobile_number: mobile }); setMode(''); onStatus(); } catch (err) { onError(err.response?.data?.error || 'Workflow action failed.'); } }; return <>{isTech && next && <button onClick={() => next[0] === 'diagnosing' ? setMode('diagnosis') : onStatus(next[0])}>{next[1]}</button>}{(isTech || isOwner || isCashier) && item.repair_status === 'diagnosing' && <button onClick={() => setMode('quote')}>Create quotation</button>}{(isOwner || isCashier) && item.repair_status === 'waiting_approval' && <button onClick={() => setMode('decision')}>Record approval</button>}{mode && <div className="modal-backdrop" onMouseDown={() => setMode('')}><div className="modal-card action-modal" onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><p className="management-eyebrow">WORKFLOW UPDATE</p><h2>{mode === 'diagnosis' ? 'Record diagnosis' : mode === 'quote' ? 'Create quotation' : 'Record customer decision'}</h2></div><button className="close-button" onClick={() => setMode('')}>×</button></div><form className="management-form" onSubmit={submit}>{mode === 'diagnosis' && <label>Diagnosis<textarea value={diagnosis} onChange={(event) => setDiagnosis(event.target.value)} placeholder="What did the technician find?" required /></label>}{mode === 'quote' && <><label>Quotation amount<input type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required /></label><label>Diagnostic fee<input type="number" min="0" step="0.01" value={fee} onChange={(event) => setFee(event.target.value)} /></label><label>Notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} /></label></>}{mode === 'decision' && <><label>Customer mobile number<input value={mobile} onChange={(event) => setMobile(event.target.value)} required /></label><label>Decision<select value={decision} onChange={(event) => setDecision(event.target.value)}><option value="approved">Approved</option><option value="declined">Declined</option></select></label></>}<button className="management-primary" type="submit">Save workflow update</button></form></div></div>}</>; }
-function Modal({ resource, label, onClose, onSaved }) { const [form, setForm] = useState({}); const [error, setError] = useState(''); const fields = resource === 'customers' ? [['first_name', 'First name'], ['last_name', 'Last name'], ['phone_number', 'Mobile number'], ['address', 'Address']] : resource === 'staff' ? [['full_name', 'Full name'], ['username', 'Username'], ['password', 'Temporary password'], ['shop_id', 'Shop ID'], ['role', 'Role: cashier or technician']] : resource === 'shops' ? [['shop_name', 'Branch name'], ['barangay', 'Barangay'], ['city', 'City'], ['address', 'Address'], ['contact_number', 'Contact number']] : [['repair_id', 'Repair ID'], ['amount', 'Amount'], ['payment_method', 'Payment method']]; const submit = async (event) => { event.preventDefault(); try { await apiClient.post('/resources.php', { ...form, resource }); onSaved(); onClose(); } catch (err) { setError(err.response?.data?.error || 'Could not save this record.'); } }; return <div className="modal-backdrop" onMouseDown={onClose}><div className="modal-card" onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><p className="management-eyebrow">NEW RECORD</p><h2>{label}</h2></div><button className="close-button" onClick={onClose}>×</button></div>{error && <div className="management-error">{error}</div>}<form className="management-form" onSubmit={submit}>{fields.map(([name, title]) => <label key={name}>{title}<input type={name === 'amount' ? 'number' : name === 'password' ? 'password' : 'text'} value={form[name] || ''} onChange={(event) => setForm({ ...form, [name]: event.target.value })} required={name !== 'address' && name !== 'password'} /></label>)}<button className="management-primary">Save record</button></form></div></div>; }
+const STATUS_FILTERS = [
+  'all',
+  'received',
+  'diagnosing',
+  'waiting_approval',
+  'waiting_parts',
+  'repairing',
+  'testing',
+  'ready',
+  'released',
+];
+
+function ReportView({ data }) {
+  const jobs = data?.jobs || {};
+  const payments = data?.payments || {};
+  const inventory = data?.inventory || {};
+
+  return (
+    <div className="report-grid">
+      <div className="card report-metric">
+        <span>Total repair jobs</span>
+        <strong>{jobs.total || 0}</strong>
+        <small>{jobs.pending || 0} received / awaiting quote</small>
+      </div>
+      <div className="card report-metric">
+        <span>In repair / testing</span>
+        <strong>{jobs.in_progress || 0}</strong>
+        <small>{jobs.completed || 0} ready or released</small>
+      </div>
+      <div className="card report-metric">
+        <span>Collected revenue</span>
+        <strong>{formatPeso(payments.revenue)}</strong>
+        <small>Outstanding: {formatPeso(payments.outstanding_balance)}</small>
+      </div>
+      <div className="card report-metric metric-warn">
+        <span>Low stock parts</span>
+        <strong>{inventory.low_stock || 0}</strong>
+        <small>At or below reorder threshold</small>
+      </div>
+    </div>
+  );
+}
+
+function AddCustomerModal({ onClose, onSaved }) {
+  const [form, setForm] = useState({ first_name: '', last_name: '', phone_number: '', address: '' });
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await apiClient.post('/resources.php', { resource: 'customers', ...form });
+      onSaved('Customer added successfully.');
+      onClose();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Could not save customer.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <div className="modal-card" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div>
+            <p className="eyebrow">NEW CUSTOMER</p>
+            <h2>Add customer profile</h2>
+          </div>
+          <button type="button" className="modal-close" onClick={onClose}>×</button>
+        </div>
+        {error && <div className="alert alert-error">{error}</div>}
+        <form className="form-stack" onSubmit={submit}>
+          <div className="form-grid">
+            <div className="field">
+              <label>First name</label>
+              <input className="input" value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} required />
+            </div>
+            <div className="field">
+              <label>Last name</label>
+              <input className="input" value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} required />
+            </div>
+          </div>
+          <div className="field">
+            <label>Mobile number</label>
+            <input className="input" value={form.phone_number} onChange={(e) => setForm({ ...form, phone_number: e.target.value })} placeholder="09XXXXXXXXX" required />
+          </div>
+          <div className="field">
+            <label>Address</label>
+            <input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Optional" />
+          </div>
+          <button className="btn btn-primary" type="submit" disabled={saving}>
+            {saving ? 'Saving…' : 'Save customer'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function RecordPaymentModal({ jobs, onClose, onSaved }) {
+  const [form, setForm] = useState({
+    repair_id: '',
+    amount: '',
+    payment_method: 'cash',
+    payment_status: 'completed',
+  });
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const selectJob = (repairId) => {
+    const picked = jobs.find((j) => String(j.repair_id) === String(repairId));
+    setForm((prev) => ({
+      ...prev,
+      repair_id: repairId,
+      amount: picked && Number(picked.customer_balance) > 0 ? String(picked.customer_balance) : prev.amount,
+    }));
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const res = await apiClient.post('/resources.php', {
+        resource: 'payments',
+        repair_id: Number(form.repair_id),
+        amount: Number(form.amount),
+        payment_method: form.payment_method,
+        payment_status: form.payment_status,
+      });
+      onSaved(res.data.message || 'Payment recorded.');
+      onClose();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Could not record payment.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <div className="modal-card" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div>
+            <p className="eyebrow">COUNTER PAYMENT</p>
+            <h2>Record payment</h2>
+          </div>
+          <button type="button" className="modal-close" onClick={onClose}>×</button>
+        </div>
+        {error && <div className="alert alert-error">{error}</div>}
+        <form className="form-stack" onSubmit={submit}>
+          <div className="field">
+            <label>Repair job</label>
+            <select className="select" value={form.repair_id} onChange={(e) => selectJob(e.target.value)} required>
+              <option value="">Choose a repair job</option>
+              {jobs.map((job) => (
+                <option key={job.repair_id} value={job.repair_id}>
+                  {job.job_number} · {job.customer_name} ({job.device_name}) — Bal: {formatPeso(job.customer_balance)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-grid">
+            <div className="field">
+              <label>Amount (₱)</label>
+              <input type="number" min="0.01" step="0.01" className="input" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
+            </div>
+            <div className="field">
+              <label>Payment method</label>
+              <select className="select" value={form.payment_method} onChange={(e) => setForm({ ...form, payment_method: e.target.value })}>
+                <option value="cash">Cash</option>
+                <option value="online">GCash / Maya / Online</option>
+                <option value="credit_card">Credit / Debit Card</option>
+                <option value="bank_transfer">Bank Transfer</option>
+              </select>
+            </div>
+          </div>
+          <div className="field">
+            <label>Status</label>
+            <select className="select" value={form.payment_status} onChange={(e) => setForm({ ...form, payment_status: e.target.value })}>
+              <option value="completed">Completed — deduct balance &amp; issue receipt</option>
+              <option value="pending">Pending — payment instruction</option>
+            </select>
+          </div>
+          <button className="btn btn-primary" type="submit" disabled={saving}>
+            {saving ? 'Recording…' : 'Save payment'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function ReceiptModal({ payment, onClose }) {
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <div className="modal-card printable-sheet" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div>
+            <p className="eyebrow">OFFICIAL RECEIPT</p>
+            <h2>{payment.receipt_number || `PAY-${payment.payment_id}`}</h2>
+          </div>
+          <div className="actions-row no-print">
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
+              <Icon name="printer" size={15} /> Print
+            </button>
+            <button type="button" className="modal-close" onClick={onClose}>×</button>
+          </div>
+        </div>
+
+        <div className="receipt-body">
+          <div className="receipt-row"><span>Branch</span><strong>{payment.shop_name}</strong></div>
+          <div className="receipt-row"><span>Job Order #</span><strong>{payment.job_number}</strong></div>
+          <div className="receipt-row"><span>Customer</span><strong>{payment.customer_name}</strong></div>
+          <div className="receipt-row"><span>Device</span><strong>{payment.device_name}</strong></div>
+          <div className="receipt-row"><span>Payment Date</span><strong>{formatDateTime(payment.payment_date)}</strong></div>
+          <div className="receipt-row"><span>Method</span><strong style={{ textTransform: 'capitalize' }}>{payment.payment_method.replaceAll('_', ' ')}</strong></div>
+          <div className="receipt-row receipt-total"><span>Amount Paid</span><strong>{formatPeso(payment.amount)}</strong></div>
+          <div className="receipt-row"><span>Remaining Balance</span><strong>{formatPeso(payment.customer_balance)}</strong></div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function ManagementPage({ resource }) {
-  const [title, subtitle, createLabel] = configs[resource] || configs.jobs; const apiResource = resource === 'my-jobs' || resource === 'my-history' ? 'jobs' : resource; const currentUser = JSON.parse(localStorage.getItem('user') || 'null'); const roles = currentUser?.roles || []; const isOwner = roles.includes('owner'); const isTech = roles.includes('technician'); const isCashier = roles.includes('cashier') || roles.includes('receptionist'); const canAssign = resource === 'jobs' && (isOwner || isCashier); const canCreate = ['customers', 'jobs', 'payments'].includes(resource) ? (isTech || isCashier) : ['shops', 'staff'].includes(resource) && isOwner;
-  const [items, setItems] = useState([]); const [technicians, setTechnicians] = useState([]); const [report, setReport] = useState(null); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [action, setAction] = useState(null); const [actionValue, setActionValue] = useState(''); const [paymentMethod, setPaymentMethod] = useState('online'); const [modalOpen, setModalOpen] = useState(false);
-  const load = useCallback(async () => { setLoading(true); try { const requests = [apiClient.get('/resources.php', { params: { resource: apiResource } })]; if (canAssign) requests.push(apiClient.get('/resources.php', { params: { resource: 'staff' } })); const response = await Promise.all(requests); if (apiResource === 'reports') setReport(response[0].data); else setItems(response[0].data.items || []); if (canAssign) setTechnicians((response[1].data.items || []).filter((staff) => String(staff.roles || '').includes('technician'))); } catch (err) { setError(err.response?.data?.error || 'Could not load data from the backend.'); } finally { setLoading(false); } }, [apiResource, canAssign]);
-  // Load live records when the selected resource changes.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { load(); }, [load]);
-  const columns = useMemo(() => resource === 'customers' ? [['name', 'Customer'], ['phone_number', 'Phone'], ['address', 'Address'], ['repair_count', 'Repairs']] : resource === 'payments' ? [['job_number', 'Repair job'], ['customer_name', 'Customer'], ['amount', 'Amount'], ['payment_method', 'Method'], ['payment_status', 'Status']] : resource === 'shops' ? [['shop_name', 'Branch'], ['city', 'City'], ['contact_number', 'Contact'], ['status', 'Status']] : resource === 'staff' ? [['full_name', 'Name'], ['username', 'Username'], ['roles', 'Role'], ['shop_name', 'Branch'], ['account_status', 'Status']] : [['job_number', 'Job'], ['customer_name', 'Customer'], ['device_name', 'Device'], ['problem_description', 'Issue'], ['repair_status', 'Status'], ['technician_name', 'Technician']], [resource]);
-  const value = (item, key) => key === 'name' ? `${item.first_name} ${item.last_name}` : key === 'amount' ? `₱${Number(item[key] || 0).toLocaleString()}` : item[key];
-  const updateStatus = async (item, status) => { try { await apiClient.patch('/workflow.php?action=status', { repair_id: item.repair_id, status }); load(); } catch (err) { setError(err.response?.data?.error || 'Could not update the repair status.'); } };
-  const assign = async (item, technicianId) => { try { await apiClient.patch('/resources.php?resource=jobs', { repair_id: item.repair_id, technician_id: technicianId }); load(); } catch (err) { setError(err.response?.data?.error || 'Could not assign the technician.'); } };
-  const submitAction = async (event) => { event.preventDefault(); if (!actionValue.trim()) return; try { if (action.type === 'message') await apiClient.post('/workflow.php?action=message', { repair_id: action.item.repair_id, message: actionValue }); else await apiClient.post('/resources.php', { resource: 'payments', repair_id: action.item.repair_id, amount: Number(actionValue), payment_method: paymentMethod, payment_status: 'pending' }); setAction(null); setActionValue(''); load(); } catch (err) { setError(err.response?.data?.error || 'Could not save this customer update.'); } };
-  const workflowActions = (item) => <JobWorkflowActions item={item} isTech={isTech} isOwner={isOwner} isCashier={isCashier} onStatus={(next) => next ? updateStatus(item, next) : load()} onError={setError} />;
-  const showActions = ['jobs', 'my-jobs'].includes(resource) && (isTech || isOwner || isCashier);
-  return <div className="management-page"><header className="management-header"><div><p className="management-eyebrow">{isOwner ? 'OWNER OVERSIGHT' : isTech ? 'TECHNICIAN WORKSPACE' : isCashier ? 'CASHIER WORKSPACE' : 'WORKSPACE'}</p><h1>{title}</h1><p>{subtitle}</p></div>{canCreate && createLabel && <Link className="management-primary" to={resource === 'jobs' ? '/intake' : '#'}>+ {resource === 'jobs' ? 'New intake' : createLabel}</Link>}</header>{error && <div className="management-error">{error}</div>}{resource === 'reports' ? <ReportView data={report} /> : <section className="management-table-card">{loading ? <div className="empty-state">Loading live records…</div> : items.length === 0 ? <div className="empty-state">No records found in MySQL yet.</div> : <div className="responsive-table"><div className="management-table-head">{columns.map(([, label]) => <span key={label}>{label}</span>)}{showActions && <span>Actions</span>}</div>{items.map((item) => <div className="management-table-row" key={item.repair_id || item.customer_id || item.payment_id || item.shop_id || item.user_id}>{columns.map(([key]) => <span key={key}>{key === 'repair_status' ? <Status value={item[key]} /> : value(item, key)}</span>)}{showActions && <span className="job-actions">{canAssign && <div className="technician-list">{technicians.map((tech) => <button key={tech.user_id} className={`technician-assignment ${String(item.technician_id) === String(tech.user_id) ? 'assigned' : 'unassigned'}`} onClick={() => assign(item, tech.user_id)}><span className="assignment-dot" />{tech.full_name}</button>)}</div>}{workflowActions(item)}{(isOwner || isTech || isCashier) && <><button onClick={() => { setAction({ type: 'payment', item }); setActionValue(''); }}>Set payment</button><button onClick={() => { setAction({ type: 'message', item }); setActionValue(''); }}>Message customer</button></>}{isOwner && item.repair_status === 'ready' && <button onClick={() => updateStatus(item, 'released')}>Approve release</button>}</span>}</div>)}</div>}</section>}{action && <div className="modal-backdrop" onMouseDown={() => setAction(null)}><div className="modal-card action-modal" onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><p className="management-eyebrow">{action.type === 'payment' ? 'CUSTOMER PAYMENT' : 'CUSTOMER UPDATE'}</p><h2>{action.type === 'payment' ? 'Send payment instruction' : 'Send a message'}</h2></div><button className="close-button" onClick={() => setAction(null)}>×</button></div><form className="management-form" onSubmit={submitAction}>{action.type === 'payment' ? <><label>Estimated cost<input type="number" min="0" step="0.01" value={actionValue} onChange={(event) => setActionValue(event.target.value)} required /></label><label>Payment method<select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}><option value="online">GCash / Online</option><option value="cash">Cash</option><option value="credit_card">Card</option><option value="bank_transfer">Bank transfer</option></select></label></> : <label>Message to customer<textarea value={actionValue} onChange={(event) => setActionValue(event.target.value)} placeholder="Your phone is fixed and ready for pickup." required /></label>}<button className="management-primary" type="submit">Send to customer</button></form></div></div>}<Link className="back-dashboard" to="/dashboard">← Back to dashboard</Link></div>;
+  const [title, subtitle, createLabel] = CONFIGS[resource] || CONFIGS.jobs;
+  const [searchParams] = useSearchParams();
+  const searchTerm = (searchParams.get('search') || '').toLowerCase();
+
+  const apiResource = resource === 'my-jobs' || resource === 'my-history' ? 'jobs' : resource;
+  const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+  const roles = useMemo(() => currentUser?.roles || [], [currentUser]);
+  const isOwner = roles.includes('owner');
+  const isManager = roles.includes('branch_manager');
+  const isCashier = roles.includes('cashier') || roles.includes('receptionist');
+  const isTech = roles.includes('technician');
+  const isFrontDesk = isOwner || isManager || isCashier;
+
+  const isJobsView = ['jobs', 'my-jobs', 'my-history'].includes(resource);
+  const canCreateCustomer = resource === 'customers' && (isFrontDesk || isTech);
+  const canCreatePayment = resource === 'payments' && isFrontDesk;
+  const canCreateIntake = resource === 'jobs' && isFrontDesk;
+
+  const [items, setItems] = useState([]);
+  const [jobsForPayment, setJobsForPayment] = useState([]);
+  const [technicians, setTechnicians] = useState([]);
+  const [report, setReport] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [selectedRepairId, setSelectedRepairId] = useState(null);
+  const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [showAddPayment, setShowAddPayment] = useState(false);
+  const [receiptPayment, setReceiptPayment] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const reqs = [apiClient.get('/resources.php', { params: { resource: apiResource } })];
+      if (isJobsView && isFrontDesk) {
+        reqs.push(apiClient.get('/resources.php', { params: { resource: 'staff' } }));
+      }
+      if (resource === 'payments' && isFrontDesk) {
+        reqs.push(apiClient.get('/resources.php', { params: { resource: 'jobs' } }));
+      }
+
+      const responses = await Promise.all(reqs);
+      if (apiResource === 'reports') {
+        setReport(responses[0].data);
+      } else {
+        setItems(responses[0].data.items || []);
+      }
+
+      if (isJobsView && isFrontDesk && responses[1]) {
+        setTechnicians(
+          (responses[1].data.items || []).filter((s) => String(s.roles || '').includes('technician'))
+        );
+      }
+      if (resource === 'payments' && isFrontDesk && responses[1]) {
+        setJobsForPayment(responses[1].data.items || []);
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Could not load records from the server.');
+    } finally {
+      setLoading(false);
+    }
+  }, [apiResource, isFrontDesk, isJobsView, resource]);
+
+  useEffect(() => {
+    const id = setTimeout(() => { load(); }, 0);
+    return () => clearTimeout(id);
+  }, [load]);
+
+  const markPaymentPaid = async (payment) => {
+    setError('');
+    setNotice('');
+    try {
+      const res = await apiClient.patch('/resources.php?resource=payments', {
+        payment_id: payment.payment_id,
+        payment_status: 'completed',
+      });
+      setNotice(
+        res.data.receipt_number
+          ? `Payment settled. Receipt ${res.data.receipt_number} issued.`
+          : 'Payment marked as completed.'
+      );
+      load();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Could not update payment.');
+    }
+  };
+
+  const quickRelease = async (e, job) => {
+    e.stopPropagation();
+    setError('');
+    setNotice('');
+    try {
+      const res = await apiClient.post('/workflow.php?action=release', { repair_id: job.repair_id });
+      setNotice(res.data.message || 'Device released.');
+      load();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Could not release device.');
+    }
+  };
+
+  const visibleItems = useMemo(() => {
+    let list = items;
+    if (isJobsView && statusFilter !== 'all') {
+      list = list.filter((item) => item.repair_status === statusFilter);
+    }
+    if (searchTerm) {
+      list = list.filter((item) =>
+        Object.values(item).some((val) => String(val ?? '').toLowerCase().includes(searchTerm))
+      );
+    }
+    return list;
+  }, [items, isJobsView, statusFilter, searchTerm]);
+
+  return (
+    <div className="management-page">
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">
+            {isOwner ? 'OWNER CONTROLS' : isManager ? 'BRANCH MANAGER' : isCashier ? 'COUNTER WORKSPACE' : isTech ? 'TECHNICIAN WORKSPACE' : 'CUSTOMER PORTAL'}
+          </p>
+          <h1>{title}</h1>
+          <p className="page-subtitle">
+            {subtitle}
+            {searchTerm && ` · Filtering by “${searchTerm}”`}
+          </p>
+        </div>
+
+        <div className="actions-row">
+          {canCreateIntake && (
+            <Link className="btn btn-primary" to="/intake">
+              <Icon name="plus" size={17} /> {createLabel}
+            </Link>
+          )}
+          {canCreateCustomer && (
+            <button type="button" className="btn btn-primary" onClick={() => setShowAddCustomer(true)}>
+              <Icon name="plus" size={17} /> {createLabel}
+            </button>
+          )}
+          {canCreatePayment && (
+            <button type="button" className="btn btn-primary" onClick={() => setShowAddPayment(true)}>
+              <Icon name="plus" size={17} /> {createLabel}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {error && <div className="alert alert-error">{error}</div>}
+      {notice && <div className="alert alert-success">{notice}</div>}
+
+      {isJobsView && (
+        <div className="filter-pills">
+          {STATUS_FILTERS.map((code) => (
+            <button
+              key={code}
+              type="button"
+              className={`filter-pill ${statusFilter === code ? 'active' : ''}`}
+              onClick={() => setStatusFilter(code)}
+            >
+              {code === 'all' ? 'All Jobs' : formatStatus(code)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {resource === 'reports' ? (
+        <ReportView data={report} />
+      ) : (
+        <section className="card">
+          {loading ? (
+            <div className="empty-state">Loading records…</div>
+          ) : visibleItems.length === 0 ? (
+            <div className="empty-state">
+              {searchTerm || statusFilter !== 'all'
+                ? 'No matching records found for this filter.'
+                : 'No records found yet.'}
+            </div>
+          ) : (
+            <div className="table-wrap">
+              {resource === 'customers' && (
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Customer</th>
+                      <th>Mobile</th>
+                      <th>Address</th>
+                      <th>Total Repairs</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleItems.map((c) => (
+                      <tr key={c.customer_id}>
+                        <td className="cell-strong">{c.first_name} {c.last_name}</td>
+                        <td>{c.phone_number}</td>
+                        <td>{c.address || '—'}</td>
+                        <td>{c.repair_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+
+              {resource === 'devices' && (
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Device</th>
+                      <th>Type</th>
+                      <th>Color</th>
+                      <th>IMEI</th>
+                      <th>Repairs</th>
+                      <th>Last Service</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleItems.map((d) => (
+                      <tr key={d.cellphone_id}>
+                        <td className="cell-strong">{d.brand} {d.model}</td>
+                        <td>{d.device_type}</td>
+                        <td>{d.color}</td>
+                        <td>{d.imei}</td>
+                        <td>{d.repair_count}</td>
+                        <td>{formatDate(d.last_repair_date)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+
+              {resource === 'payments' && (
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Receipt / Ref</th>
+                      <th>Job #</th>
+                      <th>Customer</th>
+                      <th>Amount</th>
+                      <th>Method</th>
+                      <th>Status</th>
+                      <th>Date</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleItems.map((p) => (
+                      <tr key={p.payment_id}>
+                        <td className="cell-strong">{p.receipt_number || `PAY-${p.payment_id}`}</td>
+                        <td>{p.job_number}</td>
+                        <td>
+                          {p.customer_name}
+                          <span className="cell-sub">{p.device_name}</span>
+                        </td>
+                        <td className="cell-strong">{formatPeso(p.amount)}</td>
+                        <td style={{ textTransform: 'capitalize' }}>{String(p.payment_method || '').replaceAll('_', ' ')}</td>
+                        <td><StatusPill value={p.payment_status} /></td>
+                        <td>{formatDate(p.payment_date)}</td>
+                        <td>
+                          <div className="actions-row">
+                            {isFrontDesk && p.payment_status === 'pending' && (
+                              <button type="button" className="btn btn-primary btn-sm" onClick={() => markPaymentPaid(p)}>
+                                Mark paid
+                              </button>
+                            )}
+                            {p.payment_status === 'completed' && (
+                              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReceiptPayment(p)}>
+                                <Icon name="printer" size={14} /> Receipt
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+
+              {isJobsView && (
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Job #</th>
+                      <th>Customer</th>
+                      <th>Device &amp; IMEI</th>
+                      <th>Status</th>
+                      <th>Balance</th>
+                      <th>Technician</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleItems.map((job) => (
+                      <tr
+                        key={job.repair_id}
+                        className="clickable"
+                        onClick={() => setSelectedRepairId(job.repair_id)}
+                      >
+                        <td>
+                          <span className="cell-strong">{job.job_number}</span>
+                          {job.claim_stub_number && <span className="cell-sub">Stub {job.claim_stub_number}</span>}
+                        </td>
+                        <td>
+                          <span className="cell-strong">{job.customer_name}</span>
+                          <span className="cell-sub">{job.customer_phone}</span>
+                        </td>
+                        <td>
+                          <span className="cell-strong">{job.device_name}</span>
+                          <span className="cell-sub">{job.imei} · {job.shop_name}</span>
+                        </td>
+                        <td><StatusPill value={job.repair_status} /></td>
+                        <td className="cell-strong">{formatPeso(job.customer_balance)}</td>
+                        <td>{job.technician_name}</td>
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <div className="actions-row">
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => setSelectedRepairId(job.repair_id)}
+                            >
+                              Open
+                            </button>
+                            {isFrontDesk && job.repair_status === 'ready' && (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={(e) => quickRelease(e, job)}
+                              >
+                                Release
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {selectedRepairId && (
+        <JobDetailModal
+          repairId={selectedRepairId}
+          technicians={technicians}
+          userRoles={roles}
+          onClose={() => setSelectedRepairId(null)}
+          onUpdated={load}
+        />
+      )}
+
+      {showAddCustomer && (
+        <AddCustomerModal
+          onClose={() => setShowAddCustomer(false)}
+          onSaved={(msg) => {
+            setNotice(msg);
+            load();
+          }}
+        />
+      )}
+
+      {showAddPayment && (
+        <RecordPaymentModal
+          jobs={jobsForPayment}
+          onClose={() => setShowAddPayment(false)}
+          onSaved={(msg) => {
+            setNotice(msg);
+            load();
+          }}
+        />
+      )}
+
+      {receiptPayment && (
+        <ReceiptModal payment={receiptPayment} onClose={() => setReceiptPayment(null)} />
+      )}
+    </div>
+  );
 }

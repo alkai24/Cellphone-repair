@@ -1,0 +1,13 @@
+.branches-page {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.branches-page h2 {
+  font-size: 20px;
+  margin-bottom: 18px;
+}
+
+.branches-list-card {
+  margin-top: 22px;
+}
