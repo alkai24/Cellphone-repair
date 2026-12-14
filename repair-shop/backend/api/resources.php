@@ -61,14 +61,14 @@ try {
                 if (!$isFrontDesk && !$isTech) {
                     send_error('Permission denied', 403);
                 }
-                $stmt = $pdo->prepare('SELECT customer_id, first_name, last_name, phone_number, address FROM customer WHERE phone_number = ? LIMIT 1');
+                $stmt = $pdo->prepare('SELECT customer_id, first_name, middle_name, last_name, phone_number, address FROM customer WHERE phone_number = ? LIMIT 1');
                 $stmt->execute([$phoneLookup]);
                 send_json(['customer' => $stmt->fetch() ?: null]);
             }
 
             $params = [];
             $sql = "
-                SELECT c.customer_id, c.first_name, c.last_name, c.phone_number, c.address,
+                SELECT c.customer_id, c.first_name, c.middle_name, c.last_name, c.phone_number, c.address,
                        COUNT(DISTINCT rj.repair_id) AS repair_count
                 FROM customer c
                 LEFT JOIN cellphone cp ON cp.customer_id = c.customer_id
@@ -78,7 +78,7 @@ try {
                 $params[] = $userId;
                 $sql .= ' WHERE c.user_id = ?';
             }
-            $sql .= ' GROUP BY c.customer_id, c.first_name, c.last_name, c.phone_number, c.address ORDER BY c.last_name, c.first_name';
+            $sql .= ' GROUP BY c.customer_id, c.first_name, c.middle_name, c.last_name, c.phone_number, c.address ORDER BY c.last_name, c.first_name';
             $stmt = $pdo->prepare($sql);
             $stmt->execute($params);
             send_json(['items' => $stmt->fetchAll()]);
@@ -476,15 +476,16 @@ try {
             if (!$isFrontDesk && !$isTech) {
                 send_error('Only shop staff can add customers', 403);
             }
-            $first = trim($input['first_name'] ?? '');
-            $last  = trim($input['last_name'] ?? '');
-            $phone = trim($input['phone_number'] ?? '');
-            $addr  = trim($input['address'] ?? '');
+            $first  = trim($input['first_name'] ?? '');
+            $middle = trim($input['middle_name'] ?? '');
+            $last   = trim($input['last_name'] ?? '');
+            $phone  = trim($input['phone_number'] ?? '');
+            $addr   = trim($input['address'] ?? '');
             if ($first === '' || $last === '' || $phone === '') {
                 send_error('First name, last name, and mobile number are required', 400);
             }
-            $stmt = $pdo->prepare('INSERT INTO customer (user_id, first_name, last_name, phone_number, address) VALUES (NULL, ?, ?, ?, ?)');
-            $stmt->execute([$first, $last, $phone, $addr]);
+            $stmt = $pdo->prepare('INSERT INTO customer (user_id, first_name, middle_name, last_name, phone_number, address) VALUES (NULL, ?, ?, ?, ?, ?)');
+            $stmt->execute([$first, $middle !== '' ? $middle : null, $last, $phone, $addr]);
             $id = (int)$pdo->lastInsertId();
             log_activity($pdo, $userId, 'create_customer', 'customer', $id);
             send_json(['message' => 'Customer created', 'id' => $id], 201);

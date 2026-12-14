@@ -8,6 +8,7 @@ const initialForm = {
   shop_id: '',
   mobile_number: '',
   first_name: '',
+  middle_name: '',
   last_name: '',
   address: '',
   brand: '',
@@ -57,10 +58,12 @@ export default function IntakePage() {
         setForm((prev) => ({
           ...prev,
           first_name: c.first_name || '',
+          middle_name: c.middle_name || '',
           last_name: c.last_name || '',
           address: c.address || '',
         }));
-        setLookupNotice(`Returning customer found: ${c.first_name} ${c.last_name}`);
+        const displayName = [c.first_name, c.middle_name, c.last_name].filter(Boolean).join(' ');
+        setLookupNotice(`Returning customer found: ${displayName}`);
       } else {
         setLookupNotice('No existing customer found with that number — fill in their name below.');
       }
@@ -218,6 +221,18 @@ export default function IntakePage() {
           </div>
 
           <div className="field">
+            <label htmlFor="intake-middle">Middle name <small>optional</small></label>
+            <input
+              id="intake-middle"
+              name="middle_name"
+              className="input"
+              value={form.middle_name}
+              onChange={update}
+              placeholder="Optional"
+            />
+          </div>
+
+          <div className="field">
             <label htmlFor="intake-last">Last name</label>
             <input
               id="intake-last"
@@ -229,7 +244,7 @@ export default function IntakePage() {
             />
           </div>
 
-          <div className="field span-2">
+          <div className="field">
             <label htmlFor="intake-address">Address</label>
             <input
               id="intake-address"

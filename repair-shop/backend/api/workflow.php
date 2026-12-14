@@ -139,6 +139,7 @@ try {
         require_staff(['owner', 'branch_manager', 'cashier', 'receptionist']);
         $mobile      = trim($input['mobile_number'] ?? '');
         $first       = trim($input['first_name'] ?? '');
+        $middle      = trim($input['middle_name'] ?? '');
         $last        = trim($input['last_name'] ?? '');
         $address     = trim($input['address'] ?? '');
         $imei        = trim($input['imei'] ?? '');
@@ -160,21 +161,21 @@ try {
         $pdo->beginTransaction();
 
         // Find or create customer
-        $stmt = $pdo->prepare('SELECT customer_id, first_name, last_name FROM customer WHERE phone_number = ? LIMIT 1');
+        $stmt = $pdo->prepare('SELECT customer_id, first_name, middle_name, last_name FROM customer WHERE phone_number = ? LIMIT 1');
         $stmt->execute([$mobile]);
         $existingCustomer = $stmt->fetch();
         if ($existingCustomer) {
             $customerId   = (int)$existingCustomer['customer_id'];
-            $customerName = $existingCustomer['first_name'] . ' ' . $existingCustomer['last_name'];
+            $customerName = trim(preg_replace('/\s+/', ' ', $existingCustomer['first_name'] . ' ' . ($existingCustomer['middle_name'] ?? '') . ' ' . $existingCustomer['last_name']));
         } else {
             if (!$first || !$last) {
                 $pdo->rollBack();
                 send_error('First and last name are required for a new customer', 400);
             }
-            $pdo->prepare('INSERT INTO customer (user_id, first_name, last_name, phone_number, address) VALUES (NULL, ?, ?, ?, ?)')
-                ->execute([$first, $last, $mobile, $address]);
+            $pdo->prepare('INSERT INTO customer (user_id, first_name, middle_name, last_name, phone_number, address) VALUES (NULL, ?, ?, ?, ?, ?)')
+                ->execute([$first, $middle !== '' ? $middle : null, $last, $mobile, $address]);
             $customerId   = (int)$pdo->lastInsertId();
-            $customerName = "$first $last";
+            $customerName = trim(preg_replace('/\s+/', ' ', "$first $middle $last"));
         }
 
         // Reuse existing cellphone if IMEI is already registered (prevents UNIQUE crash on returning devices)

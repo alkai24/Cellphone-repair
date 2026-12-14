@@ -40,6 +40,10 @@ ALTER TABLE `repair_quote_decision`
     DROP COLUMN `diagnostic_fee_charged`,
     ADD UNIQUE KEY `uk_quote_decision_quote` (`quote_id`);
 
+-- 4b. customer: atomic middle_name column for strict 1NF/3NF name structure
+ALTER TABLE `customer`
+    ADD COLUMN `middle_name` VARCHAR(100) NULL AFTER `first_name`;
+
 -- 5. Derived values computed dynamically via 3NF-compliant SQL View
 CREATE OR REPLACE VIEW `v_repair_job_summary` AS
 SELECT

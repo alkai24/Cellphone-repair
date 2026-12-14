@@ -203,13 +203,13 @@ export default function JobDetailModal({ repairId, technicians = [], userRoles =
                   )}
 
                   <div className="actions-row">
-                    {canWorkTech && ['received', 'diagnosing'].includes(job.repair_status) && (
+                    {canWorkTech && (!job.diagnosis || ['received', 'diagnosing'].includes(job.repair_status)) && !['released', 'cancelled', 'unrepairable'].includes(job.repair_status) && (
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActivePanel(activePanel === 'diagnosis' ? '' : 'diagnosis')}>
                         Record diagnosis
                       </button>
                     )}
 
-                    {(canWorkTech || isFrontDesk) && ['received', 'diagnosing', 'waiting_approval'].includes(job.repair_status) && (
+                    {(canWorkTech || isFrontDesk) && !['released', 'cancelled', 'unrepairable'].includes(job.repair_status) && (
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActivePanel(activePanel === 'quote' ? '' : 'quote')}>
                         Create quotation
                       </button>

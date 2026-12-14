@@ -7,7 +7,9 @@ import './Login.css';
 
 export default function Register() {
   const [form, setForm] = useState({
-    full_name: '',
+    first_name: '',
+    middle_name: '',
+    last_name: '',
     email: '',
     phone_number: '',
     address: '',
@@ -35,7 +37,9 @@ export default function Register() {
     setLoading(true);
     try {
       const response = await apiClient.post('/register.php', {
-        full_name: form.full_name,
+        first_name: form.first_name,
+        middle_name: form.middle_name,
+        last_name: form.last_name,
         email: form.email,
         phone_number: form.phone_number,
         address: form.address,
@@ -118,16 +122,43 @@ export default function Register() {
 
           <form onSubmit={handleRegister} className="auth-form">
             <div className="form-grid">
-              <div className="field span-2">
-                <label htmlFor="full_name">Full name</label>
+              <div className="field">
+                <label htmlFor="first_name">First name</label>
                 <input
-                  id="full_name"
-                  name="full_name"
+                  id="first_name"
+                  name="first_name"
                   className="input"
-                  value={form.full_name}
+                  value={form.first_name}
                   onChange={update}
-                  placeholder="e.g. Maria Santos"
-                  autoComplete="name"
+                  placeholder="e.g. Maria Clara"
+                  autoComplete="given-name"
+                  required
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="middle_name">Middle name <small>optional</small></label>
+                <input
+                  id="middle_name"
+                  name="middle_name"
+                  className="input"
+                  value={form.middle_name}
+                  onChange={update}
+                  placeholder="e.g. Reyes"
+                  autoComplete="additional-name"
+                />
+              </div>
+
+              <div className="field span-2">
+                <label htmlFor="last_name">Last name</label>
+                <input
+                  id="last_name"
+                  name="last_name"
+                  className="input"
+                  value={form.last_name}
+                  onChange={update}
+                  placeholder="e.g. Santos"
+                  autoComplete="family-name"
                   required
                 />
               </div>

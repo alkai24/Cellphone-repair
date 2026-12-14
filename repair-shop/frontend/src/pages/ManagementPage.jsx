@@ -61,7 +61,7 @@ function ReportView({ data }) {
 }
 
 function AddCustomerModal({ onClose, onSaved }) {
-  const [form, setForm] = useState({ first_name: '', last_name: '', phone_number: '', address: '' });
+  const [form, setForm] = useState({ first_name: '', middle_name: '', last_name: '', phone_number: '', address: '' });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -98,6 +98,10 @@ function AddCustomerModal({ onClose, onSaved }) {
               <input className="input" value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} required />
             </div>
             <div className="field">
+              <label>Middle name <small>optional</small></label>
+              <input className="input" value={form.middle_name} onChange={(e) => setForm({ ...form, middle_name: e.target.value })} placeholder="Optional" />
+            </div>
+            <div className="field span-2">
               <label>Last name</label>
               <input className="input" value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} required />
             </div>
@@ -439,7 +443,7 @@ export default function ManagementPage({ resource }) {
                   <tbody>
                     {visibleItems.map((c) => (
                       <tr key={c.customer_id}>
-                        <td className="cell-strong">{c.first_name} {c.last_name}</td>
+                        <td className="cell-strong">{[c.first_name, c.middle_name, c.last_name].filter(Boolean).join(' ')}</td>
                         <td>{c.phone_number}</td>
                         <td>{c.address || '—'}</td>
                         <td>{c.repair_count}</td>

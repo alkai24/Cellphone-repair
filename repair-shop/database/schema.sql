@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS `customer` (
     `customer_id`   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     `user_id`       INT UNSIGNED NULL UNIQUE,
     `first_name`    VARCHAR(100) NOT NULL,
+    `middle_name`   VARCHAR(100) NULL,
     `last_name`     VARCHAR(100) NOT NULL,
     `phone_number`  VARCHAR(30) NOT NULL,
     `address`       VARCHAR(255) NOT NULL DEFAULT '',

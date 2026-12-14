@@ -10,15 +10,24 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     send_error('Method not allowed', 405);
 }
 
-$input    = json_decode(file_get_contents('php://input'), true) ?: $_POST;
-$fullName = trim($input['full_name'] ?? '');
-$email    = strtolower(trim($input['email'] ?? ''));
-$password = $input['password'] ?? '';
-$phone    = trim($input['phone_number'] ?? '');
-$address  = trim($input['address'] ?? '');
+$input      = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+$firstName  = trim($input['first_name'] ?? '');
+$middleName = trim($input['middle_name'] ?? '');
+$lastName   = trim($input['last_name'] ?? '');
+$email      = strtolower(trim($input['email'] ?? ''));
+$password   = $input['password'] ?? '';
+$phone      = trim($input['phone_number'] ?? '');
+$address    = trim($input['address'] ?? '');
 
-if (!$fullName || !$email || !$password || !$phone || !$address) {
-    send_error('All fields are required', 400);
+// Backward-compatible fallback if full_name is ever sent directly
+if ($firstName === '' && $lastName === '' && !empty($input['full_name'])) {
+    $parts = preg_split('/\s+/', trim($input['full_name']), 2);
+    $firstName = $parts[0] ?? '';
+    $lastName  = $parts[1] ?? '';
+}
+
+if (!$firstName || !$lastName || !$email || !$password || !$phone || !$address) {
+    send_error('First name, last name, email, mobile number, address, and password are required', 400);
 }
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     send_error('Please provide a valid email address', 400);
@@ -27,12 +36,8 @@ if (strlen($password) < 8) {
     send_error('Password must be at least 8 characters', 400);
 }
 
-$parts = preg_split('/\s+/', $fullName, 2);
-$firstName = $parts[0];
-$lastName  = $parts[1] ?? '';
-if (!$lastName) {
-    send_error('Please provide both your first and last name', 400);
-}
+$fullName = trim(preg_replace('/\s+/', ' ', "$firstName $middleName $lastName"));
+$middleDb = $middleName !== '' ? $middleName : null;
 
 try {
     $pdo->beginTransaction();
@@ -44,7 +49,7 @@ try {
         send_error('An account with this email already exists', 409);
     }
 
-    $baseSlug = trim(strtolower(preg_replace('/[^a-zA-Z0-9]+/', '.', $fullName)), '.');
+    $baseSlug = trim(strtolower(preg_replace('/[^a-zA-Z0-9]+/', '.', "$firstName.$lastName")), '.');
     $username = substr($baseSlug ?: 'customer', 0, 40) . '.' . random_int(100, 999);
 
     $stmt = $pdo->prepare('INSERT INTO user (shop_id, full_name, username, email, password_hash, account_status) VALUES (NULL, ?, ?, ?, ?, "active")');
@@ -65,11 +70,11 @@ try {
     $linkedCustomerId = $existingCustomer->fetchColumn();
 
     if ($linkedCustomerId) {
-        $pdo->prepare('UPDATE customer SET user_id = ?, first_name = ?, last_name = ?, address = ? WHERE customer_id = ?')
-            ->execute([$userId, $firstName, $lastName, $address, $linkedCustomerId]);
+        $pdo->prepare('UPDATE customer SET user_id = ?, first_name = ?, middle_name = ?, last_name = ?, address = ? WHERE customer_id = ?')
+            ->execute([$userId, $firstName, $middleDb, $lastName, $address, $linkedCustomerId]);
     } else {
-        $pdo->prepare('INSERT INTO customer (user_id, first_name, last_name, phone_number, address) VALUES (?, ?, ?, ?, ?)')
-            ->execute([$userId, $firstName, $lastName, $phone, $address]);
+        $pdo->prepare('INSERT INTO customer (user_id, first_name, middle_name, last_name, phone_number, address) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$userId, $firstName, $middleDb, $lastName, $phone, $address]);
     }
 
     $pdo->commit();
@@ -85,12 +90,15 @@ try {
     send_json([
         'message' => 'Customer account created successfully',
         'user' => [
-            'user_id'   => $userId,
-            'full_name' => $fullName,
-            'username'  => $username,
-            'email'     => $email,
-            'shop_id'   => null,
-            'roles'     => ['customer'],
+            'user_id'     => $userId,
+            'full_name'   => $fullName,
+            'first_name'  => $firstName,
+            'middle_name' => $middleDb,
+            'last_name'   => $lastName,
+            'username'    => $username,
+            'email'       => $email,
+            'shop_id'     => null,
+            'roles'       => ['customer'],
         ],
     ], 201);
 } catch (PDOException $e) {
